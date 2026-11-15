@@ -18,9 +18,11 @@ for fn in sorted(os.listdir(BLOCKS), key=lambda f: key(os.path.splitext(f)[0])):
         blocks[data['name']] = data['tiles']
 
 textures = {}
-for name in ('ug_floor', 'ug_map_wall', 'ug_wall_stem'):
+for name in ('ug_floor', 'ug_map_wall', 'ug_wall_stem', 'dun_dhole', 'dun_ent2'):
     raw = open(os.path.join(HERE, 'underground_block_editor_assets', name + '.png'), 'rb').read()
     textures[name] = 'data:image/png;base64,' + base64.b64encode(raw).decode()
+
+door_piece = json.load(open(os.path.join(HERE, 'underground_block_editor_assets', 'door_piece.json')))
 
 html = r'''<!doctype html>
 <html lang="en">
@@ -314,6 +316,9 @@ if (start && Array.isArray(start.tiles) && start.tiles.length === N) {
 <script>
 (function () {
   const TEX = __TEXTURES__;
+  const DOOR_PIECE = __DOOR_PIECE__;
+  const DOOR_FLOOR_DEPTH = 0;
+  let frames = [];
   const view = document.getElementById('view');
   const canvas = document.getElementById('view3d');
   if (!window.THREE) {
@@ -361,6 +366,61 @@ if (start && Array.isArray(start.tiles) && start.tiles.length === N) {
     return best;
   }
 
+  function elevPlane(n, e0, ex, ey, x, y) {
+    const [up, tot] = PROF[n], lo = tot - up, e = e0 + ex * x + ey * y;
+    if (e <= 0) return [FZ, 0, 0];
+    if (e < lo) { const k = (MZ - FZ) / lo; return [FZ + k * e0, k * ex, k * ey]; }
+    if (e < tot) { const k = (TOP - MZ) / up; return [MZ + k * (e0 - lo), k * ex, k * ey]; }
+    return [TOP, 0, 0];
+  }
+  function heightPlane(x, y) {
+    const tx = Math.floor((x + HALF) / T), tz = Math.floor((HALF - y) / T);
+    let best = TOP, plane = [TOP, 0, 0];
+    for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) {
+      if (!fl(tx + dx, tz + dz)) continue;
+      const [x0, x1, y0, y1] = rect(tx + dx, tz + dz);
+      const px = x > x1 ? elevPlane('E', -x1, 1, 0, x, y) : (x < x0 ? elevPlane('W', x0, -1, 0, x, y) : [FZ, 0, 0]);
+      const py = y > y1 ? elevPlane('N', -y1, 0, 1, x, y) : (y < y0 ? elevPlane('S', y0, 0, -1, x, y) : [FZ, 0, 0]);
+      const zx = px[0] + px[1] * x + px[2] * y, zy = py[0] + py[1] * x + py[2] * y;
+      const [g, gp] = zx >= zy ? [zx, px] : [zy, py];
+      if (g < best - 1e-9) { best = g; plane = gp; }
+    }
+    return plane;
+  }
+  const samePlane = (p, q) => Math.abs(p[1] - q[1]) < 1e-6 && Math.abs(p[2] - q[2]) < 1e-6 && Math.abs(p[0] - q[0]) < 1e-3;
+  function splitByLine(poly, a, b, c) {
+    const s = poly.map(p => a + b * p[0] + c * p[1]), lo = [], hi = [];
+    for (let k = 0; k < poly.length; k++) {
+      const p = poly[k], q = poly[(k + 1) % poly.length], sp = s[k], sq = s[(k + 1) % poly.length];
+      if (sp <= 1e-9) lo.push(p);
+      if (sp >= -1e-9) hi.push(p);
+      if ((sp < -1e-9 && sq > 1e-9) || (sp > 1e-9 && sq < -1e-9)) {
+        const t = sp / (sp - sq), m = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+        lo.push(m); hi.push(m);
+      }
+    }
+    const area = g => g.length < 3 ? 0 : Math.abs(g.reduce((acc, p, i) => acc + p[0] * g[(i + 1) % g.length][1] - g[(i + 1) % g.length][0] * p[1], 0)) / 2;
+    return [area(lo) > 1e-4 ? lo : null, area(hi) > 1e-4 ? hi : null];
+  }
+  function creaseFaces(poly, emit, depth) {
+    const cx = poly.reduce((a, p) => a + p[0], 0) / poly.length, cy = poly.reduce((a, p) => a + p[1], 0) / poly.length;
+    const samples = poly.map(p => [p[0] + (cx - p[0]) * 0.02, p[1] + (cy - p[1]) * 0.02]);
+    poly.forEach((p, k) => { const q = poly[(k + 1) % poly.length]; samples.push([(p[0] + q[0]) / 2 * 0.98 + cx * 0.02, (p[1] + q[1]) / 2 * 0.98 + cy * 0.02]); });
+    samples.push([cx, cy]);
+    const planes = samples.map(s => heightPlane(s[0], s[1]));
+    const other = planes.find(p => !samePlane(p, planes[0]));
+    const flatOut = () => {
+      const pts = poly.map(p => [p[0], p[1], height(p[0], p[1])]);
+      for (let k = 1; k < pts.length - 1; k++) emit([pts[0], pts[k], pts[k + 1]]);
+    };
+    if (!other || depth >= 6) return flatOut();
+    const f = planes[0];
+    const [a, b] = splitByLine(poly, f[0] - other[0], f[1] - other[1], f[2] - other[2]);
+    if (!a || !b) return flatOut();
+    creaseFaces(a, emit, depth + 1);
+    creaseFaces(b, emit, depth + 1);
+  }
+
   function knots() {
     const xs = [-HALF, HALF], ys = [-HALF, HALF];
     for (let tz = 0; tz < 32; tz++) for (let tx = -1; tx < 32; tx++) {
@@ -377,6 +437,12 @@ if (start && Array.isArray(start.tiles) && start.tiles.length === N) {
       ys.push(yb, yb + s * (tot - up), yb + s * tot);
       if (n === 'N') ys.push(yb - 16);
     }
+    const [sx, sy] = shadowLines();
+    xs.push(...sx); ys.push(...sy);
+    for (const d of frames) {
+      (d.axis === 'x' ? xs : ys).push(...d.uLines);
+      (d.axis === 'x' ? ys : xs).push(...d.eLines);
+    }
     const clean = v => {
       const out = [];
       v.filter(a => a >= -HALF - 1e-6 && a <= HALF + 1e-6).sort((a, b) => a - b).forEach(a => {
@@ -385,6 +451,36 @@ if (start && Array.isArray(start.tiles) && start.tiles.length === N) {
       return out;
     };
     return [clean(xs), clean(ys)];
+  }
+
+  function doorFrames() {
+    const out = [];
+    for (let tz = 0; tz < 32; tz++) for (let tx = 0; tx < 32; tx++) {
+      if (grid[tz][tx] !== 'D') continue;
+      for (const [name, dx, dz] of [['N', 0, 1], ['S', 0, -1], ['E', -1, 0], ['W', 1, 0]]) {
+        const xx = tx + dx, zz = tz + dz;
+        if (xx < 0 || zz < 0 || xx > 31 || zz > 31 || grid[zz][xx] !== '.') continue;
+        const [x0, x1, y0, y1] = rect(tx, tz);
+        let W, uc, axis;
+        if (name === 'N') { W = (u, e, z) => [u, y0 + e, z]; uc = (x0 + x1) / 2; axis = 'x'; }
+        else if (name === 'S') { W = (u, e, z) => [u, y1 - e, z]; uc = (x0 + x1) / 2; axis = 'x'; }
+        else if (name === 'E') { W = (u, e, z) => [x0 + e, u, z]; uc = (y0 + y1) / 2; axis = 'y'; }
+        else { W = (u, e, z) => [x1 - e, u, z]; uc = (y0 + y1) / 2; axis = 'y'; }
+        const d0 = uc - DOOR_W / 2, lower = PROF[name][1] - PROF[name][0];
+        const a = W(d0, -DOOR_FLOOR_DEPTH, 0), b = W(d0 + DOOR_W, lower, 0);
+        out.push({
+          W, name, d0, axis,
+          rect: [Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[1], b[1])],
+          uLines: [d0, d0 + DOOR_W],
+          eLines: [-DOOR_FLOOR_DEPTH, 0, lower].map(e => W(0, e, 0)[axis === 'x' ? 1 : 0]),
+        });
+        break;
+      }
+    }
+    return out;
+  }
+  function inDoor(x, y) {
+    return frames.some(d => x > d.rect[0] + 1e-3 && x < d.rect[1] - 1e-3 && y > d.rect[2] + 1e-3 && y < d.rect[3] - 1e-3);
   }
 
   function Group() { return { pos: [], uv: [], col: [] }; }
@@ -410,10 +506,38 @@ if (start && Array.isArray(start.tiles) && start.tiles.length === N) {
     }
     return 64;
   }
+  function wallAt(x, y) { return !fl(Math.floor((x + HALF) / T), Math.floor((HALF - y) / T)); }
+  function shadowCorner(x, y) {
+    const tx = Math.floor((x + HALF) / T), tz = Math.floor((HALF - y) / T);
+    for (const a of [tx - 1, tx]) for (const b of [tz - 1, tz]) {
+      if (fl(a, b) || !(fl(a + 1, b) && fl(a, b + 1) && fl(a + 1, b + 1))) continue;
+      const ex = x - (-HALF + T * (a + 1)), ey = (HALF - T * (b + 1)) - y;
+      if (ex >= 0 && ey >= 0 && ex + ey < 16) return true;
+    }
+    return false;
+  }
   function floorShade(x, y) {
-    const west = Math.max(0, 1 - Math.max(0, wallDistance(x, y, -1, 0)) / 16);
-    const north = Math.max(0, 1 - Math.max(0, wallDistance(x, y, 0, 1)) / 16);
-    return 1 - 0.19 * Math.max(west, north) - 0.04 * Math.min(west, north);
+    const dx = wallDistance(x, y, -1, 0), dy = wallDistance(x, y, 0, 1);
+    const west = dx < 16 && wallAt(x - dx - 0.01, y + dx - 0.01) ? 1 : 0;
+    const north = dy < 16 && wallAt(x - dy + 0.01, y + dy + 0.01) ? 1 : 0;
+    const corner = shadowCorner(x, y) ? 1 : 0;
+    return 1 - 0.19 * Math.max(west, north, corner) - 0.04 * Math.min(west, north);
+  }
+  function shadeUniform(t) {
+    const cx = (t[0][0] + t[1][0] + t[2][0]) / 3, cy = (t[0][1] + t[1][1] + t[2][1]) / 3;
+    const c = floorShade(cx, cy).toFixed(3);
+    return t.every(p => floorShade(p[0] + (cx - p[0]) * 0.01, p[1] + (cy - p[1]) * 0.01).toFixed(3) === c);
+  }
+  function shadowLines() {
+    const xs = [], ys = [];
+    for (let tz = 0; tz < 32; tz++) for (let tx = 0; tx < 32; tx++) {
+      if (fl(tx, tz)) continue;
+      const [x0, x1, y0, y1] = rect(tx, tz);
+      if (fl(tx + 1, tz) && fl(tx, tz - 1)) { xs.push(x1 + 16); ys.push(y1 - 16); }
+      if (fl(tx, tz + 1) && fl(tx - 1, tz)) { xs.push(x0 + 16); ys.push(y0 - 16); }
+      if (fl(tx + 1, tz) && fl(tx, tz + 1) && fl(tx + 1, tz + 1)) { xs.push(x1 + 16); ys.push(y0 - 16); }
+    }
+    return [xs, ys];
   }
   function wallName(n) {
     if (Math.abs(n[0]) >= Math.abs(n[1])) return n[0] > 0 ? 'W' : 'E';
@@ -456,9 +580,15 @@ if (start && Array.isArray(start.tiles) && start.tiles.length === N) {
     };
     for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < ys.length - 1; j++) {
       const x0 = xs[i], x1 = xs[i + 1], y0 = ys[j], y1 = ys[j + 1];
+      if (inDoor((x0 + x1) / 2, (y0 + y1) / 2)) continue;
       const p00 = [x0, y0, h(x0, y0)], p10 = [x1, y0, h(x1, y0)], p01 = [x0, y1, h(x0, y1)], p11 = [x1, y1, h(x1, y1)];
       const hc = height((x0 + x1) / 2, (y0 + y1) / 2);
-      if (Math.abs((p00[2] + p11[2]) / 2 - hc) <= Math.abs((p10[2] + p01[2]) / 2 - hc)) {
+      const flat = Math.max(p00[2], p10[2], p01[2], p11[2]) <= FZ + 0.01;
+      if (flat && !(shadeUniform([p00, p10, p11]) && shadeUniform([p00, p11, p01]))) {
+        emit([p00, p10, p01]); emit([p10, p11, p01]);
+      } else if (!flat && !(Math.abs((p00[2] + p11[2]) - (p10[2] + p01[2])) < 1e-4 && Math.abs(hc - (p00[2] + p11[2]) / 2) < 1e-3)) {
+        creaseFaces([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], emit, 0);
+      } else if (flat || Math.abs((p00[2] + p11[2]) / 2 - hc) <= Math.abs((p10[2] + p01[2]) / 2 - hc)) {
         emit([p00, p10, p11]); emit([p00, p11, p01]);
       } else {
         emit([p00, p10, p01]); emit([p10, p11, p01]);
@@ -569,28 +699,22 @@ if (start && Array.isArray(start.tiles) && start.tiles.length === N) {
     }
   }
 
-  function doors(wallG, railG) {
-    const BLACK = [0, 0, 0], WOOD = [0.85, 0.85, 0.85];
-    for (let tz = 0; tz < 32; tz++) for (let tx = 0; tx < 32; tx++) {
-      if (grid[tz][tx] !== 'D') continue;
-      for (const [name, dx, dz] of [['N', 0, 1], ['S', 0, -1], ['E', -1, 0], ['W', 1, 0]]) {
-        const xx = tx + dx, zz = tz + dz;
-        if (xx < 0 || zz < 0 || xx > 31 || zz > 31 || grid[zz][xx] !== '.') continue;
-        const [x0, x1, y0, y1] = rect(tx, tz);
-        let Wf, uc;
-        if (name === 'N') { Wf = (u, e, z) => [u, y0 + e, z]; uc = (x0 + x1) / 2; }
-        else if (name === 'S') { Wf = (u, e, z) => [u, y1 - e, z]; uc = (x0 + x1) / 2; }
-        else if (name === 'E') { Wf = (u, e, z) => [x0 + e, u, z]; uc = (y0 + y1) / 2; }
-        else { Wf = (u, e, z) => [x1 - e, u, z]; uc = (y0 + y1) / 2; }
-        const d0 = uc - DOOR_W / 2, d1 = uc + DOOR_W / 2;
-        const z = [0, 0], lv = [FZ, MZ, DOOR_H];
-        for (let k = 0; k < 2; k++) {
-          const ea = inv(name, lv[k]) - 0.6, eb = inv(name, lv[k + 1]) - 0.6;
-          quad(wallG, [Wf(d0, ea, lv[k]), z, BLACK], [Wf(d1, ea, lv[k]), z, BLACK], [Wf(d1, eb, lv[k + 1]), z, BLACK], [Wf(d0, eb, lv[k + 1]), z, BLACK]);
-        }
-        break;
+  function doors(doorG, doorFloorG) {
+    for (const d of frames) {
+      for (const tri of DOOR_PIECE) {
+        if (tri.kind === 'door_floor') continue;
+        const pts = tri.pts.map(([u, e, h]) => {
+          if (tri.kind === 'door_floor') return d.W(d.d0 + u, e, FZ);
+          if (tri.kind === 'door_front') return d.W(d.d0 + u, inv(d.name, FZ + h), FZ + h);
+          return d.W(d.d0 + u, e, FZ + h);
+        });
+        const g = tri.kind === 'door_floor' ? doorFloorG : doorG;
+        tri3(g, pts, tri.uvs, tri.cols);
       }
     }
+  }
+  function tri3(g, pts, uvs, cols) {
+    for (let k = 0; k < 3; k++) push(g, pts[k], uvs[k], cols[k]);
   }
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -599,14 +723,15 @@ if (start && Array.isArray(start.tiles) && start.tiles.length === N) {
   scene.background = new THREE.Color(0x26232a);
   const camera = new THREE.PerspectiveCamera(30, 1, 10, 5000);
   const loader = new THREE.TextureLoader();
-  function mat(src) {
+  function mat(src, flip) {
     const t = loader.load(src, () => render());
+    if (flip === false) t.flipY = false;
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.magFilter = THREE.NearestFilter;
     t.minFilter = THREE.NearestFilter;
     return new THREE.MeshBasicMaterial({ map: t, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.1 });
   }
-  const mats = { floor: mat(TEX.ug_floor), wall: mat(TEX.ug_map_wall), rail: mat(TEX.ug_wall_stem) };
+  const mats = { floor: mat(TEX.ug_floor), wall: mat(TEX.ug_map_wall), rail: mat(TEX.ug_wall_stem), door: mat(TEX.dun_dhole), doorFloor: mat(TEX.dun_ent2) };
   let meshes = [];
 
   const cam = { theta: 0, phi: 0.95, dist: 1250, tx: 0, tz: 0 };
@@ -627,11 +752,12 @@ if (start && Array.isArray(start.tiles) && start.tiles.length === N) {
   function rebuild() {
     for (const m of meshes) { scene.remove(m); m.geometry.dispose(); }
     meshes = [];
-    const fG = Group(), wG = Group(), rG = Group();
+    const fG = Group(), wG = Group(), rG = Group(), dG = Group(), dfG = Group();
+    frames = doorFrames();
     terrain(fG, wG);
     rails(rG);
-    doors(wG, rG);
-    for (const [g, m] of [[fG, mats.floor], [wG, mats.wall], [rG, mats.rail]]) {
+    doors(dG, dfG);
+    for (const [g, m] of [[fG, mats.floor], [wG, mats.wall], [rG, mats.rail], [dG, mats.door], [dfG, mats.doorFloor]]) {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(g.pos, 3));
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(g.uv, 2));
@@ -692,6 +818,7 @@ if (start && Array.isArray(start.tiles) && start.tiles.length === N) {
 </html>
 '''
 
-out = html.replace('__BLOCKS__', json.dumps(blocks, separators=(',', ':'))).replace('__TEXTURES__', json.dumps(textures))
+out = (html.replace('__BLOCKS__', json.dumps(blocks, separators=(',', ':'))).replace('__TEXTURES__', json.dumps(textures))
+       .replace('__DOOR_PIECE__', json.dumps(door_piece, separators=(',', ':'))))
 open(os.path.join(HERE, 'underground_block_editor.html'), 'w', encoding='utf-8').write(out)
 print('wrote underground_block_editor.html with', len(blocks), 'blocks')

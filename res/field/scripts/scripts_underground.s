@@ -29,7 +29,7 @@ Underground_OnTransition:
     SetObjectEventPos LOCALID_TRAPS_VENDOR_5, 279, 328
     SetObjectEventPos LOCALID_TRAPS_VENDOR_6, 279, 456
     SetObjectEventPos LOCALID_TRAPS_VENDOR_7, 183, 392
-    SetObjectEventPos LOCALID_TRAPS_VENDOR_8, 279, 245
+    SetObjectEventPos LOCALID_TRAPS_VENDOR_8, 280, 236
     SetObjectEventPos LOCALID_TREASURES_VENDOR_1, 40, 471
     SetObjectEventPos LOCALID_TREASURES_VENDOR_2, 471, 72
     SetObjectEventPos LOCALID_TREASURES_VENDOR_3, 472, 458

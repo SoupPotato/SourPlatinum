@@ -5008,10 +5008,9 @@
     .short \item
     .endm
 
-    .macro ReturnToUnderground x, z
+    .macro ReturnToUnderground exitDir
     .short SCRCMD_RETURNTOUNDERGROUND
-    .short \x
-    .short \z
+    .short \exitDir
     .endm
 
     .macro BufferPartyMonSpeciesNameWithArticle templateArg, partySlot

@@ -7,7 +7,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, '..', '..'))
 sys.path.insert(0, HERE)
 from underground_block_builder import read_png
-from make_underground_top_screen import png_indices, png_palette, write_png
+from make_underground_top_screen import MAZE_H, MAZE_W, MAZE_X, MAZE_Z, png_indices, png_palette, write_png
 
 DIR = os.path.join(REPO, 'res', 'graphics', 'underground_top_screen')
 FULL = os.path.join(DIR, 'background_full.png')
@@ -61,10 +61,11 @@ def main():
                         zoom[r * 32 + z][c * 32 + x] = 3 if solid else 4
                     else:
                         zoom[r * 32 + z][c * 32 + x] = 1 if solid else 2
-    write_png(ZOOM, 480, 480, zoom, ZOOM_PALETTE + [(0, 0, 0)] * (16 - len(ZOOM_PALETTE)))
+    maze = [row[MAZE_X:MAZE_X + MAZE_W] for row in zoom[MAZE_Z:MAZE_Z + MAZE_H]]
+    write_png(ZOOM, MAZE_W, MAZE_H, maze, ZOOM_PALETTE + [(0, 0, 0)] * (16 - len(ZOOM_PALETTE)))
 
     if not small_map:
-        print('wrote zoom_full.png (480x480); background_full.png left as it is (add --small-map to redraw it from the 10x10 tiles)')
+        print('wrote zoom_full.png (%dx%d); background_full.png left as it is (add --small-map to redraw it from the 10x10 tiles)' % (MAZE_W, MAZE_H))
         return 0
 
     tw, th, tiles = read_png(MAP_TILES)
@@ -82,7 +83,7 @@ def main():
                     floor = nearest(tiles[sy + z][sx + x][:3], ZOOM_PALETTE[:3]) == 2
                     px[MAP_Y + (r - 2) * MAP_TILE + z][MAP_X + (c - 1) * MAP_TILE + x] = MAP_FLOOR_INDEX if floor else MAP_WALL_INDEX
     write_png(FULL, w, h, px, palette)
-    print('wrote zoom_full.png (480x480) and background_full.png (256x192)')
+    print('wrote zoom_full.png (%dx%d) and background_full.png (256x192)' % (MAZE_W, MAZE_H))
     return 0
 
 

@@ -540,7 +540,12 @@ events_files = files(
     'events_iceberg_ruins.json',
     'events_route_228_rock_peak_ruins.json',
     'events_rock_peak_ruins.json',
-    'events_grand_underground_hideaway_1.json',
+    'events_grand_underground_grassland_cave_bottomleft.json',
+    'events_grand_underground_grassland_cave_bottomright.json',
+    'events_grand_underground_grassland_cave_middleleft.json',
+    'events_grand_underground_grassland_cave_topleft.json',
+    'events_grand_underground_grassland_cave_topright.json',
+    'events_grand_underground_volcanic_cave_bottom_right.json',
 )
 
 events_headers = []

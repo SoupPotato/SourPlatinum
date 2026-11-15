@@ -21,15 +21,12 @@ MATRIX = os.path.join(REPO, 'res', 'field', 'matrices', 'map_matrix_002.json')
 MAPS_TXT = os.path.join(REPO, 'generated', 'maps.txt')
 SCRIPTS = os.path.join(REPO, 'res', 'field', 'scripts', 'scripts_underground.s')
 ARRIVALS_H = os.path.join(REPO, 'include', 'data', 'underground_arrivals.h')
-DOORS_H = os.path.join(REPO, 'include', 'data', 'underground_hideaway_doors.h')
 
 FIRST_ID = 666
-MAX_DISTINCT_BLOCKS = 96
+MAX_DISTINCT_BLOCKS = 128
 BASE_BLOCK = 649
-STUB = 6
+STUB = 2
 N = 15
-HIDEAWAY_HEADER = 'MAP_HEADER_GRAND_UNDERGROUND_HIDEAWAY_1'
-HIDEAWAY_DEST = (11, 2)
 SIDES = {'N': (-1, 0), 'S': (1, 0), 'W': (0, -1), 'E': (0, 1)}
 
 
@@ -89,11 +86,41 @@ def set_tile(g, side, along, depth, value, only_rock=True):
         g[z][x] = value
 
 
+def get_tile(g, side, along, depth):
+    if not (0 <= along < 32 and 0 <= depth < 32):
+        return '#'
+    if side == 'N':
+        return g[depth][along]
+    if side == 'S':
+        return g[31 - depth][along]
+    if side == 'W':
+        return g[along][depth]
+    return g[along][31 - depth]
+
+
+def wall_off(g, side, a, b):
+    if get_tile(g, side, a - 1, 0) == '.' or get_tile(g, side, b + 1, 0) == '.':
+        return False
+    length = 0
+    while length < 32 and all(get_tile(g, side, x, length) == '.' for x in range(a, b + 1)) \
+            and get_tile(g, side, a - 1, length) != '.' and get_tile(g, side, b + 1, length) != '.':
+        length += 1
+    if length <= STUB or length >= 32:
+        return False
+    for depth in range(length - STUB):
+        for along in range(a, b + 1):
+            set_tile(g, side, along, depth, '#', only_rock=False)
+    along, depth = (a + b) // 2, length - STUB - 1
+    set_tile(g, side, along, depth, 'D', only_rock=False)
+    return {'N': (depth, along), 'S': (31 - depth, along), 'W': (along, depth), 'E': (along, 31 - depth)}[side]
+
+
 def main():
-    if len(sys.argv) < 2:
-        print('usage: import_underground_layout.py layout.json')
+    args = [a for a in sys.argv[1:] if not a.startswith('--')]
+    if not args:
+        print('usage: import_underground_layout.py layout.json [--doors-only]')
         return 1
-    layout = json.load(open(sys.argv[1]))
+    layout = json.load(open(args[0]))
     cells = [[parse_cell(v) for v in row] for row in layout['maps']]
     assert len(cells) == N and all(len(r) == N for r in cells)
 
@@ -110,11 +137,10 @@ def main():
     final = copy.deepcopy(base)
     opposite = {'N': 'S', 'S': 'N', 'W': 'E', 'E': 'W'}
 
-    for r in range(N):
-        for c in range(N):
-            kind, n = cells[r][c]
-            if kind == 'plain':
-                continue
+    edited = [(r, c) for r in range(N) for c in range(N) if cells[r][c][0] != 'plain']
+    edited_set = set(edited)
+    owners = {}
+    for r, c in edited:
             for side, (dr, dc) in SIDES.items():
                 rr, cc = r + dr, c + dc
                 if not (0 <= rr < N and 0 <= cc < N) or cells[rr][cc] == ('plain', BASE_BLOCK):
@@ -122,6 +148,11 @@ def main():
                 theirs = edge(base[rr][cc], opposite[side])
                 mine = edge(final[r][c], side)
                 for a, b in runs([theirs[i] == '.' and mine[i] != '.' for i in range(32)]):
+                    spot = wall_off(final[rr][cc], opposite[side], a, b) if (rr, cc) not in edited_set else None
+                    if spot:
+                        cells[rr][cc] = ('h', cells[rr][cc][1])
+                        owners[(rr, cc) + spot] = (r, c)
+                        continue
                     for depth in range(STUB):
                         for along in range(a, b + 1):
                             set_tile(final[r][c], side, along, depth, '.')
@@ -141,7 +172,37 @@ def main():
                 if bad:
                     dead_ends.append((r, c, side, bad[0], bad[-1]))
 
+    found = {}
+    for r in range(N):
+        for c in range(N):
+            for z in range(32):
+                for x in range(32):
+                    if final[r][c][z][x] != 'D':
+                        continue
+                    for side, (dz, dx) in (('N', (-1, 0)), ('S', (1, 0)), ('W', (0, -1)), ('E', (0, 1))):
+                        zz, xx = z + dz, x + dx
+                        if 0 <= zz < 32 and 0 <= xx < 32 and final[r][c][zz][xx] == '.':
+                            orow, ocol = owners.get((r, c, z, x), (r, c))
+                            lx, lz = (c - ocol) * 32 + x, (r - orow) * 32 + z
+                            found.setdefault((orow, ocol), []).append((side, lx if side in 'NS' else lz, lx, lz))
+                            break
+    door_list = []
+    for (r, c), doors in sorted(found.items()):
+        for side in 'NSWE':
+            for k, (s, along, x, z) in enumerate(sorted(f for f in doors if f[0] == side)):
+                door_list.append({'x': c * 32 + x, 'z': r * 32 + z, 'cell': [r, c], 'side': side, 'lane': k})
+
     previous = json.load(open(MANIFEST)) if os.path.exists(MANIFEST) else {'ids': []}
+    if '--doors-only' in sys.argv:
+        if previous.get('layout') and previous['layout']['maps'] != layout['maps']:
+            print('stopping: the pieces in this layout differ from the imported one; run the full import instead')
+            return 1
+        previous.update({'layout': layout, 'doors': door_list})
+        json.dump(previous, open(MANIFEST, 'w'), indent=2)
+        print('%d doors' % len(door_list))
+        import install_hideaways
+        return install_hideaways.main()
+
     unique = {}
     assignments = {}
     for r in range(N):
@@ -262,16 +323,7 @@ def main():
                '#define UNDERGROUND_ARRIVAL_MATRIX_SIZE %d\n\n'
                'static const u16 sUndergroundArrivals[%d][%d][4][2] = {\n%s\n};\n\n#endif\n' % (N, N, N, '\n'.join(rows)), False)
 
-    doors = []
-    for r in range(N):
-        for c in range(N):
-            for z in range(32):
-                for x in range(32):
-                    if final[r][c][z][x] == 'D':
-                        doors.append((c * 32 + x, r * 32 + z))
-    write_text(DOORS_H, '#ifndef POKEPLATINUM_DATA_UNDERGROUND_HIDEAWAY_DOORS_H\n#define POKEPLATINUM_DATA_UNDERGROUND_HIDEAWAY_DOORS_H\n\n'
-               'static const HideawayEntrance sHideawayEntrances[] = {\n%s\n};\n\n#endif\n'
-               % '\n'.join('    { %d, %d, %s, %d, %d },' % (x, z, HIDEAWAY_HEADER, HIDEAWAY_DEST[0], HIDEAWAY_DEST[1]) for x, z in doors), False)
+    doors = [(d['x'], d['z']) for d in door_list]
 
     text, crlf = read_text(SCRIPTS)
     moved = []
@@ -289,7 +341,7 @@ def main():
         out.append(l)
     write_text(SCRIPTS, '\n'.join(out), crlf)
 
-    json.dump({'source': os.path.basename(sys.argv[1]), 'ids': built}, open(MANIFEST, 'w'), indent=2)
+    json.dump({'source': os.path.basename(args[0]), 'ids': built, 'layout': layout, 'doors': door_list}, open(MANIFEST, 'w'), indent=2)
     print('%d new blocks (map_data_%d to map_data_%d), %d doors' % (len(built), FIRST_ID, FIRST_ID + len(built) - 1, len(doors)))
     for name, a, b in moved:
         print('moved %s from %s to %s' % (name, a, b))

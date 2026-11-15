@@ -6,6 +6,7 @@
 #include "field/field_system.h"
 #include "overlay005/ov5_021EA714.h"
 #include "overlay056/ov56_022561C0.h"
+#include "underground/top_screen.h"
 
 #include "field_comm_manager.h"
 #include "game_overlay.h"
@@ -30,12 +31,16 @@ static void ov5_021D5C88(FieldSystem *fieldSystem);
 static BOOL ov5_021D5CA0(FieldSystem *fieldSystem);
 static BOOL ov5_021D5CAC(FieldSystem *fieldSystem);
 static BOOL ov5_021D5CA8(FieldSystem *fieldSystem);
+static void FieldSystem_InitHideawayTopScreen(FieldSystem *fieldSystem);
+static void FieldSystem_EndHideawayTopScreen(FieldSystem *fieldSystem);
+static BOOL FieldSystem_IsHideawayTopScreenDone(FieldSystem *fieldSystem);
 
 static const BottomScreenHandlers sBottomScreenHandlers[] = {
     { ov5_021D5C4C, NULL, ov5_021D5C78, ov5_021D5CA0 },
     { ov5_021D5C54, NULL, ov5_021D5C80, ov5_021D5CAC },
     { ov5_021D5C5C, NULL, ov5_021D5C88, ov5_021D5CA8 },
-    { ov5_021EA830, NULL, ov5_021EA848, ov5_021EA854 }
+    { ov5_021EA830, NULL, ov5_021EA848, ov5_021EA854 },
+    { FieldSystem_InitHideawayTopScreen, NULL, FieldSystem_EndHideawayTopScreen, FieldSystem_IsHideawayTopScreenDone }
 };
 
 static int FieldSystem_GetBottomScreenIndex(FieldSystem *fieldSystem)
@@ -43,7 +48,7 @@ static int FieldSystem_GetBottomScreenIndex(FieldSystem *fieldSystem)
     int fieldBottomScreen = fieldSystem->bottomScreen;
 
     GF_ASSERT(fieldBottomScreen != 0);
-    GF_ASSERT(fieldBottomScreen < 5);
+    GF_ASSERT(fieldBottomScreen <= NELEMS(sBottomScreenHandlers));
 
     return fieldBottomScreen - 1;
 }
@@ -123,4 +128,21 @@ static BOOL ov5_021D5CA8(FieldSystem *fieldSystem)
 static BOOL ov5_021D5CAC(FieldSystem *fieldSystem)
 {
     return 1;
+}
+
+static void FieldSystem_InitHideawayTopScreen(FieldSystem *fieldSystem)
+{
+    fieldSystem->ugTopScreenCtx = UndergroundTopScreen_StartTask(fieldSystem);
+}
+
+static void FieldSystem_EndHideawayTopScreen(FieldSystem *fieldSystem)
+{
+    if (fieldSystem->ugTopScreenCtx != NULL) {
+        UndergroundTopScreen_EndTask(fieldSystem->ugTopScreenCtx);
+    }
+}
+
+static BOOL FieldSystem_IsHideawayTopScreenDone(FieldSystem *fieldSystem)
+{
+    return fieldSystem->ugTopScreenCtx == NULL;
 }

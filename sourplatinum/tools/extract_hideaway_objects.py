@@ -224,6 +224,46 @@ def render_icon(groups, textures, path):
                            + ch(b'IDAT', zlib.compress(raw)) + ch(b'IEND', b''))
 
 
+def png_rgba(w, h, rows):
+    raw = b''.join(b'\x00' + bytes(v for px in row for v in px) for row in rows)
+    chunk = lambda kind, data: struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data) & 0xffffffff)
+    return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 6, 0, 0, 0))
+            + chunk(b'IDAT', zlib.compress(raw, 9)) + chunk(b'IEND', b''))
+
+
+def make_tile_sprite(apicula, entry, tex_owner):
+    tris, g = load_map(apicula, {'map': entry['map'], 'texture_set': entry['texture_set']})
+    if not tris:
+        print('skipped %s: map %d did not convert' % (entry['key'], entry['map']))
+        return
+    image = next((v for v in glb_images(g).values() if v == entry['material']), None)
+    src = os.path.join(os.path.dirname(g), (image or '') + '.png')
+    if not image or not os.path.exists(src):
+        print('skipped %s: %s not found in map %d' % (entry['key'], entry['material'], entry['map']))
+        return
+    x, y, pw, ph = entry['rect']
+    rows = [row[x:x + pw] for row in B.read_png(src)[2][y:y + ph]]
+    raw = png_rgba(pw, ph, rows)
+    base = '%s_%d_%d' % (entry['material'], x, y)
+    tex = base
+    k = 2
+    while tex in tex_owner and tex_owner[tex] != raw:
+        tex = '%s_%d' % (base[:13], k)
+        k += 1
+    if tex not in tex_owner:
+        tex_owner[tex] = raw
+        open(os.path.join(TEX_OUT, tex + '.png'), 'wb').write(raw)
+    hx, dy, dz = pw / 2.0, ph * 0.3535, ph * 0.7071
+    pos = [(-hx, -dy, 0.5), (hx, -dy, 0.5), (hx, dy, 0.5 + dz), (-hx, -dy, 0.5), (hx, dy, 0.5 + dz), (-hx, dy, 0.5 + dz)]
+    uv = [(0, 0), (1, 0), (1, 1), (0, 0), (1, 1), (0, 1)]
+    group = {'tex': tex, 'pos': [round(v, 3) for p in pos for v in p], 'uv': [v for q in uv for v in q], 'col': [1.0] * 18}
+    mesh = {'key': entry['key'], 'label': entry['label'], 'w': entry.get('w', 1), 'h': entry.get('h', 1),
+            'walkable': entry.get('walkable', False), 'textures': {tex: os.path.join('tex', tex + '.png')}, 'groups': [group]}
+    json.dump(mesh, open(os.path.join(OUT, entry['key'] + '.json'), 'w'), separators=(',', ':'))
+    render_icon(mesh['groups'], {tex: B.read_png(os.path.join(TEX_OUT, tex + '.png'))}, os.path.join(OUT, 'icon_' + entry['key'] + '.png'))
+    print('%-20s %dx%d from %s in map %d' % (entry['key'], pw, ph, entry['material'], entry['map']))
+
+
 def main():
     apicula = find_apicula()
     if not apicula:
@@ -239,6 +279,9 @@ def main():
     entries = json.load(open(CATALOGUE))
     tex_owner = {}
     for entry in entries:
+        if 'rect' in entry:
+            make_tile_sprite(apicula, entry, tex_owner)
+            continue
         if 'prop' in entry:
             tris, g = load_prop(apicula, entry)
         else:

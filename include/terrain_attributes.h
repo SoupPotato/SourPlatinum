@@ -8,7 +8,7 @@
 #include "field/field_system_decl.h"
 
 #define TERRAIN_ATTRIBUTES_MAP_MATRIX_COUNT 225
-#define TERRAIN_ATTRIBUTES_MAX_BLOCK_COUNT  96
+#define TERRAIN_ATTRIBUTES_MAX_BLOCK_COUNT  128
 #define TERRAIN_ATTRIBUTES_PALETTE_SIZE     4
 
 typedef struct TerrainAttributes {

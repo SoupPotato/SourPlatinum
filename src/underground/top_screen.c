@@ -5,6 +5,9 @@
 
 #include "constants/charcode.h"
 
+#include "constants/field/map_load.h"
+#include "generated/vars_flags.h"
+
 #include "field/field_system.h"
 #include "underground/manager.h"
 #include "underground/struct_underground_top_screen_context_decl.h"
@@ -30,6 +33,7 @@
 #include "sys_task_manager.h"
 #include "system.h"
 #include "text.h"
+#include "vars_flags.h"
 
 #include "res/graphics/trap_effects/trap_effects.naix"
 #include "res/graphics/underground_top_screen/underground_top_screen.naix"
@@ -46,7 +50,7 @@
 
 #define UG_TOP_SCREEN_RESOURCE_ID 1000
 
-#define MAP_TILE_COUNT    320
+#define MAP_TILE_COUNT    832
 #define MAP_PALETTE_COUNT 10
 
 #define ZOOM_VIEW_X        8
@@ -122,11 +126,15 @@ struct UndergroundTopScreenContext_t {
     int scrollZ;
     int zoomTileX;
     int zoomTileZ;
+    BOOL inHideaway;
+    BOOL keepBrightness;
+    BOOL endRequested;
 };
 
 static int positionsDummy[MAX_CONNECTED_PLAYERS][2];
 
-static void UndergroundTopScreen_InitBackgrounds(BgConfig *bgConfig, Window *window);
+static void UndergroundTopScreen_InitBackgrounds(BgConfig *bgConfig, Window *window, BOOL keepBrightness);
+static void UndergroundMap_FetchHideawayPosition(UndergroundTopScreenContext *ctx);
 static void UndergroundMap_InitSpriteResources(UndergroundTopScreenContext *ctx);
 static void UndergroundMap_FetchPlayerPositions(PlayerAvatar *const playerAvatar, CoordinatesInt playerCoords[], PlayerMarkerData markerData[]);
 static void UndergroundMap_InitPlayerPositions(CoordinatesInt playerCoords[], PlayerMarkerData markerData[]);
@@ -156,7 +164,7 @@ static void UndergroundTopScreen_Task(SysTask *sysTask, void *data)
 
     switch (ctx->state) {
     case TOP_SCREEN_STATE_INIT:
-        UndergroundTopScreen_InitBackgrounds(bgConfig, &ctx->window);
+        UndergroundTopScreen_InitBackgrounds(bgConfig, &ctx->window, ctx->keepBrightness);
         UndergroundMap_InitPlayerPositions(ctx->playerCoords, ctx->playerMarkers);
         MessageQueue_Init(&ctx->messageQueue);
         ctx->zoomMap = NARC_AllocAndReadWholeMemberByIndexPair(NARC_INDEX_DATA__UNDERG_RADAR, zoom_map_bin, HEAP_ID_FIELD1);
@@ -241,7 +249,16 @@ static void UndergroundTopScreen_Task(SysTask *sysTask, void *data)
         ctx->state++;
         break;
     case TOP_SCREEN_STATE_MAIN:
-        UndergroundMap_FetchPlayerPositions(ctx->parent->playerAvatar, ctx->playerCoords, ctx->playerMarkers);
+        if (ctx->endRequested) {
+            ctx->state = TOP_SCREEN_STATE_FINISH_AFTER_TEXT;
+            break;
+        }
+
+        if (ctx->inHideaway) {
+            UndergroundMap_FetchHideawayPosition(ctx);
+        } else {
+            UndergroundMap_FetchPlayerPositions(ctx->parent->playerAvatar, ctx->playerCoords, ctx->playerMarkers);
+        }
 
         if (JOY_NEW(ZOOM_TOGGLE_BUTTON)) {
             UndergroundMap_SetZoom(ctx, !ctx->zoomed);
@@ -249,9 +266,13 @@ static void UndergroundTopScreen_Task(SysTask *sysTask, void *data)
 
         UndergroundMap_UpdateZoom(ctx);
         UndergroundMap_DrawPlayerMarkers(ctx, ctx->playerMarkers, ctx->playerMarkerSprites);
-        UndergroundMap_FetchRadarAndBaseInfo(ctx->otherMarkers);
-        UndergroundMap_DrawRadarAndBaseMarkers(ctx, ctx->otherMarkers, ctx->otherMarkerSprites);
-        UndergroundTopScreen_HandleMessageQueue(ctx->bgConfig, &ctx->window, &ctx->printerID, &ctx->messageState, &ctx->messageTimer, &ctx->messageQueue);
+
+        if (!ctx->inHideaway) {
+            UndergroundMap_FetchRadarAndBaseInfo(ctx->otherMarkers);
+            UndergroundMap_DrawRadarAndBaseMarkers(ctx, ctx->otherMarkers, ctx->otherMarkerSprites);
+            UndergroundTopScreen_HandleMessageQueue(ctx->bgConfig, &ctx->window, &ctx->printerID, &ctx->messageState, &ctx->messageTimer, &ctx->messageQueue);
+        }
+
         SpriteList_Update(ctx->spriteList);
         break;
     case TOP_SCREEN_STATE_FINISH_AFTER_TEXT:
@@ -336,6 +357,23 @@ static void UndergroundMap_FetchPlayerPositions(PlayerAvatar *const playerAvatar
     }
 }
 
+static void UndergroundMap_FetchHideawayPosition(UndergroundTopScreenContext *ctx)
+{
+    VarsFlags *varsFlags = SaveData_GetVarsFlags(ctx->parent->saveData);
+
+    for (int netID = 0; netID < MAX_CONNECTED_PLAYERS; netID++) {
+        ctx->playerCoords[netID].x = 0;
+        ctx->playerCoords[netID].z = 0;
+        ctx->playerMarkers[netID].lifetime = 0;
+    }
+
+    ctx->playerCoords[0].x = *VarsFlags_GetVarAddress(varsFlags, VAR_HIDEAWAY_RETURN_X);
+    ctx->playerCoords[0].z = *VarsFlags_GetVarAddress(varsFlags, VAR_HIDEAWAY_RETURN_Z);
+    ctx->playerMarkers[0].x = ctx->playerCoords[0].x - UNDERGROUND_MAIN_AREA_START_X;
+    ctx->playerMarkers[0].z = ctx->playerCoords[0].z - UNDERGROUND_MAIN_AREA_START_Z;
+    ctx->playerMarkers[0].lifetime = 60;
+}
+
 static void UndergroundMap_SetZoom(UndergroundTopScreenContext *ctx, BOOL zoomed)
 {
     if (zoomed) {
@@ -370,16 +408,16 @@ static void UndergroundMap_UpdateZoom(UndergroundTopScreenContext *ctx)
         scrollX = ZOOM_MAP_PIXELS - ZOOM_VIEW_WIDTH;
     }
 
-    if (scrollX < 0) {
-        scrollX = 0;
+    if (scrollX < UNDERGROUND_MAIN_AREA_START_X) {
+        scrollX = UNDERGROUND_MAIN_AREA_START_X;
     }
 
     if (scrollZ > ZOOM_MAP_PIXELS - ZOOM_VIEW_HEIGHT) {
         scrollZ = ZOOM_MAP_PIXELS - ZOOM_VIEW_HEIGHT;
     }
 
-    if (scrollZ < 0) {
-        scrollZ = 0;
+    if (scrollZ < UNDERGROUND_MAIN_AREA_START_Z) {
+        scrollZ = UNDERGROUND_MAIN_AREA_START_Z;
     }
 
     ctx->scrollX = scrollX;
@@ -499,17 +537,50 @@ UndergroundTopScreenContext *UndergroundTopScreen_StartTask(FieldSystem *fieldSy
 
     ctx->parent = fieldSystem;
     ctx->bgConfig = fieldSystem->bgConfig;
+    ctx->inHideaway = fieldSystem->mapLoadType != MAP_LOAD_TYPE_UNDERGROUND;
+    ctx->keepBrightness = ctx->inHideaway;
 
     return ctx;
 }
 
+UndergroundTopScreenContext *UndergroundTopScreen_StartTaskKeepBrightness(FieldSystem *fieldSystem)
+{
+    UndergroundTopScreenContext *ctx = UndergroundTopScreen_StartTask(fieldSystem);
+
+    ctx->keepBrightness = TRUE;
+    return ctx;
+}
+
+void UndergroundTopScreen_Detach(UndergroundTopScreenContext *ctx)
+{
+    ctx->inHideaway = TRUE;
+
+    if (ctx->state < TOP_SCREEN_STATE_FRAME_DELAY) {
+        return;
+    }
+
+    for (int i = 0; i < MAX_RADAR_BLIPS + 1; i++) {
+        Sprite_SetDrawFlag(ctx->otherMarkerSprites[i], FALSE);
+    }
+
+    for (int netID = 1; netID < MAX_CONNECTED_PLAYERS; netID++) {
+        Sprite_SetDrawFlag(ctx->playerMarkerSprites[netID], FALSE);
+    }
+}
+
+void UndergroundTopScreen_Attach(UndergroundTopScreenContext *ctx)
+{
+    ctx->inHideaway = FALSE;
+}
+
+BOOL UndergroundTopScreen_IsReady(UndergroundTopScreenContext *ctx)
+{
+    return ctx->state >= TOP_SCREEN_STATE_MAIN;
+}
+
 void UndergroundTopScreen_EndTask(UndergroundTopScreenContext *ctx)
 {
-    if (ctx->state == TOP_SCREEN_STATE_MAIN) {
-        ctx->state = TOP_SCREEN_STATE_FINISH_AFTER_TEXT;
-    } else {
-        GF_ASSERT("FALSE");
-    }
+    ctx->endRequested = TRUE;
 }
 
 static void UndergroundTopScreen_FreeBackgrounds(BgConfig *bgConfig)
@@ -518,9 +589,12 @@ static void UndergroundTopScreen_FreeBackgrounds(BgConfig *bgConfig)
     Bg_FreeTilemapBuffer(bgConfig, BG_LAYER_SUB_1);
 }
 
-static void UndergroundTopScreen_InitBackgrounds(BgConfig *bgConfig, Window *window)
+static void UndergroundTopScreen_InitBackgrounds(BgConfig *bgConfig, Window *window, BOOL keepBrightness)
 {
-    SetScreenColorBrightness(DS_SCREEN_SUB, COLOR_BLACK);
+    if (!keepBrightness) {
+        SetScreenColorBrightness(DS_SCREEN_SUB, COLOR_BLACK);
+    }
+
     UndergroundTopScreen_FreeBackgrounds(bgConfig);
 
     BgTemplate sub0Template = {
@@ -531,7 +605,7 @@ static void UndergroundTopScreen_InitBackgrounds(BgConfig *bgConfig, Window *win
         .screenSize = BG_SCREEN_SIZE_256x256,
         .colorMode = GX_BG_COLORMODE_16,
         .screenBase = GX_BG_SCRBASE_0x7000,
-        .charBase = GX_BG_CHARBASE_0x04000,
+        .charBase = GX_BG_CHARBASE_0x00000,
         .bgExtPltt = GX_BG_EXTPLTT_01,
         .priority = 1,
         .areaOver = 0,
@@ -549,7 +623,7 @@ static void UndergroundTopScreen_InitBackgrounds(BgConfig *bgConfig, Window *win
         .screenSize = BG_SCREEN_SIZE_256x256,
         .colorMode = GX_BG_COLORMODE_16,
         .screenBase = GX_BG_SCRBASE_0x7800,
-        .charBase = GX_BG_CHARBASE_0x04000,
+        .charBase = GX_BG_CHARBASE_0x00000,
         .bgExtPltt = GX_BG_EXTPLTT_01,
         .priority = 2,
         .areaOver = 0,
@@ -591,7 +665,10 @@ static void UndergroundTopScreen_InitBackgrounds(BgConfig *bgConfig, Window *win
     FieldMessage_AddWindow(bgConfig, window, BG_LAYER_SUB_3);
     Window_FillTilemap(window, 0);
     Graphics_LoadPalette(NARC_INDEX_DATA__UG_TRAP, text_window_NCLR, PAL_LOAD_SUB_BG, PLTT_OFFSET(10), PALETTE_SIZE_BYTES * 4, HEAP_ID_FIELD1);
-    ResetScreenMasterBrightness(DS_SCREEN_SUB);
+
+    if (!keepBrightness) {
+        ResetScreenMasterBrightness(DS_SCREEN_SUB);
+    }
 }
 
 static void UndergroundMap_InitSpriteResources(UndergroundTopScreenContext *ctx)

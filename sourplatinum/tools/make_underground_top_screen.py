@@ -18,7 +18,12 @@ FIRST_EXTRA_BANK = 2
 EXTRA_BANKS = 8
 ZOOM_MAP = os.path.join(DIR, 'zoom_map.bin')
 ZOOM_SIZE = 60
-MAX_TILES = 320
+MAX_TILES = 832
+TEXT_TILES = range(404, 512)
+MAZE_X = 32
+MAZE_Z = 64
+MAZE_W = ZOOM_SIZE * 8 - MAZE_X
+MAZE_H = ZOOM_SIZE * 8 - MAZE_Z
 
 
 def png_palette(path):
@@ -91,6 +96,14 @@ def ds(c):
     return (c[0] >> 3, c[1] >> 3, c[2] >> 3)
 
 
+def read_cells(path, w, h):
+    pw, ph, rgb = read_png(path)
+    if (pw, ph) != (w, h):
+        return None
+    return {(tx, ty): [ds(rgb[ty * 8 + y][tx * 8 + x][:3]) for y in range(8) for x in range(8)]
+            for ty in range(h // 8) for tx in range(w // 8)}
+
+
 def main():
     base = png_palette(BASE)[:16]
     base += [(0, 0, 0)] * (16 - len(base))
@@ -98,21 +111,36 @@ def main():
     for i, c in enumerate(base):
         base_index.setdefault(ds(c), i)
     backdrop = ds(base[0])
-    w, h, rgb = read_png(FULL)
-    if (w, h) != (256, 192):
+
+    full = read_cells(FULL, 256, 192)
+    if full is None:
         raise SystemExit('background_full.png must be 256x192')
-    cells = {}
-    for ty in range(24):
-        for tx in range(32):
-            cells[(tx, ty)] = [ds(rgb[ty * 8 + y][tx * 8 + x][:3]) for y in range(8) for x in range(8)]
-    extra = [(tx, ty) for (tx, ty), px in cells.items() if not set(px) <= set(base_index)]
+    zoom = read_cells(ZOOM, MAZE_W, MAZE_H)
+    if zoom is None:
+        raise SystemExit('zoom_full.png must be %dx%d (the maze only)' % (MAZE_W, MAZE_H))
+    black = [backdrop] * 64
+    zoom = {(tx + MAZE_X // 8, ty + MAZE_Z // 8): px for (tx, ty), px in zoom.items()}
+    for ty in range(ZOOM_SIZE):
+        for tx in range(ZOOM_SIZE):
+            zoom.setdefault((tx, ty), black)
+
+    usage = {}
+    for px in zoom.values():
+        for c in set(px) - {backdrop}:
+            usage[c] = usage.get(c, 0) + 1
+    zoom_base = [backdrop] + sorted(usage, key=lambda c: -usage[c])[:15]
+    zoom_index = {c: i for i, c in enumerate(zoom_base)}
+
+    extra = [('full', k) for k, px in full.items() if not set(px) <= set(base_index)]
+    extra += [('zoom', k) for k, px in zoom.items() if not set(px) <= set(zoom_index)]
+    cells = {'full': full, 'zoom': zoom}
     banks = []
     assigned = {}
-    for key in sorted(extra, key=lambda k: -len(set(cells[k]) - {backdrop})):
-        need = set(cells[key]) - {backdrop}
+    for key in sorted(extra, key=lambda k: -len(set(cells[k[0]][k[1]]) - {backdrop})):
+        need = set(cells[key[0]][key[1]]) - {backdrop}
         if len(need) > 15:
-            raise SystemExit('the 8x8 tile at pixel (%d, %d) uses %d colours; one tile can use at most 15 plus black'
-                             % (key[0] * 8, key[1] * 8, len(need)))
+            raise SystemExit('the 8x8 square at pixel (%d, %d) of %s uses %d colours; one square can use at most 15 plus black'
+                             % (key[1][0] * 8, key[1][1] * 8, 'background_full.png' if key[0] == 'full' else 'zoom_full.png', len(need)))
         for b, cols in enumerate(banks):
             if len(cols | need) <= 15:
                 cols |= need
@@ -120,7 +148,7 @@ def main():
                 break
         else:
             if len(banks) == EXTRA_BANKS:
-                raise SystemExit('the picture needs more than %d extra palettes' % EXTRA_BANKS)
+                raise SystemExit('the pictures need more than %d extra palettes; use fewer different colours in the squares that have icons' % EXTRA_BANKS)
             banks.append(set(need))
             assigned[key] = len(banks) - 1
     bank_lists = [[backdrop] + sorted(cols) for cols in banks]
@@ -133,34 +161,34 @@ def main():
             v = tuple(t[(7 - y if flip & 2 else y) * 8 + (7 - x if flip & 1 else x)] for y in range(8) for x in range(8))
             if v in lookup:
                 return lookup[v] | (0x400 if flip & 1 else 0) | (0x800 if flip & 2 else 0)
+        while len(tiles) in TEXT_TILES:
+            tiles.append(tuple([0] * 64))
         lookup[tuple(t)] = len(tiles)
         tiles.append(tuple(t))
         return len(tiles) - 1
 
-    entries = [0] * 1024
-    for (tx, ty), px in cells.items():
-        if (tx, ty) in assigned:
-            b = assigned[(tx, ty)]
+    def encode(kind, key, px, own_index, own_bank):
+        if (kind, key) in assigned:
+            b = assigned[(kind, key)]
             idx = {c: i for i, c in enumerate(bank_lists[b])}
-            entries[ty * 32 + tx] = entry([idx[c] for c in px]) | ((FIRST_EXTRA_BANK + b) << 12)
-        else:
-            entries[ty * 32 + tx] = entry([base_index[c] for c in px])
+            return entry([idx[c] for c in px]) | ((FIRST_EXTRA_BANK + b) << 12)
+        return entry([own_index[c] for c in px]) | (own_bank << 12)
+
+    entries = [0] * 1024
+    for (tx, ty), px in full.items():
+        entries[ty * 32 + tx] = encode('full', (tx, ty), px, base_index, 0)
     overview = len(tiles)
-    zw, zh, zpx = png_indices(ZOOM)
-    if (zw, zh) != (ZOOM_SIZE * 8, ZOOM_SIZE * 8):
-        raise SystemExit('zoom_full.png must be 480x480')
-    if any(v > 15 for r in zpx for v in r):
-        raise SystemExit('zoom_full.png may only use the first 16 palette colours')
-    zoom_entries = [entry([zpx[ty * 8 + y][tx * 8 + x] for y in range(8) for x in range(8)]) | 0x1000
-                    for ty in range(ZOOM_SIZE) for tx in range(ZOOM_SIZE)]
+    zoom_entries = [encode('zoom', (tx, ty), zoom[(tx, ty)], zoom_index, 1) for ty in range(ZOOM_SIZE) for tx in range(ZOOM_SIZE)]
+    used = len(tiles) - len([i for i in TEXT_TILES if i < len(tiles)])
+    room = MAX_TILES - len(TEXT_TILES)
     if len(tiles) > MAX_TILES:
-        raise SystemExit('the pictures need %d different 8x8 tiles (%d for the full map); the game has room for %d'
-                         % (len(tiles), overview, MAX_TILES))
+        raise SystemExit('the pictures need %d different 8x8 squares (%d for the small map); the game has room for %d'
+                         % (used, overview, room))
     open(ZOOM_MAP, 'wb').write(struct.pack('<%dH' % len(zoom_entries), *zoom_entries))
-    zoom_pal = (png_palette(ZOOM) + [(0, 0, 0)] * 16)[:16]
-    palette = base + zoom_pal
+    up = lambda cols: [(r << 3, g << 3, b << 3) for r, g, b in cols] + [(0, 0, 0)] * (16 - len(cols))
+    palette = base + up(zoom_base)
     for cols in bank_lists:
-        palette += [(r << 3, g << 3, b << 3) for r, g, b in cols] + [(0, 0, 0)] * (16 - len(cols))
+        palette += up(cols)
     palette += [(0, 0, 0)] * (256 - len(palette))
     sheet = [[0] * 256 for _ in range(256)]
     for i, tile in enumerate(tiles):
@@ -171,10 +199,9 @@ def main():
     write_png(TILES, 256, 256, sheet, palette)
     old = open(NSCR, 'rb').read()
     open(NSCR, 'wb').write(old[:0x24] + struct.pack('<1024H', *entries) + old[0x24 + 2048:])
-    print('wrote background_tiles.png (%d tiles of %d: %d full map, %d close-up; %d extra palette(s) for %d tile(s)), '
-          'background.NSCR and zoom_map.bin' % (len(tiles), MAX_TILES, overview, len(tiles) - overview, len(banks), len(assigned)))
+    print('wrote background_tiles.png (%d squares of %d: %d small map, %d close-up; %d extra palette(s) of %d), '
+          'background.NSCR and zoom_map.bin' % (used, room, overview, used - overview, len(banks), EXTRA_BANKS))
     return 0
-
 
 if __name__ == '__main__':
     sys.exit(main())

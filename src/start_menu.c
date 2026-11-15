@@ -267,7 +267,8 @@ static const u8 sOnlyMovePages[] = {
 
 BOOL FieldSystem_IsInValidLocation(FieldSystem *fieldSystem)
 {
-    return MapHeader_GetMapLabelTextID(fieldSystem->location->mapHeaderID) != LocationNames_Text_MysteryZone;
+    return MapHeader_GetMapLabelTextID(fieldSystem->location->mapHeaderID) != LocationNames_Text_MysteryZone
+        || MapHeader_IsUndergroundHideaway(fieldSystem->location->mapHeaderID);
 }
 
 #define HIDE_OPTION_POKEDEX      (1 << 0)
@@ -387,6 +388,10 @@ static u32 StartMenu_GetNormalHiddenOptions(FieldSystem *fieldSystem)
     if (MapHeader_IsAmitySquare(fieldSystem->location->mapHeaderID) == TRUE) {
         hideFlags |= HIDE_OPTION_POKEMON;
         hideFlags |= HIDE_OPTION_BAG;
+    }
+
+    if (MapHeader_IsUndergroundHideaway(fieldSystem->location->mapHeaderID) == TRUE) {
+        hideFlags |= HIDE_OPTION_SAVE;
     }
 
     hideFlags |= HIDE_OPTION_CHAT;

@@ -3661,10 +3661,9 @@ static BOOL ScrCmd_UseFly(ScriptContext *ctx)
 
 static BOOL ScrCmd_ReturnToUnderground(ScriptContext *ctx)
 {
-    u16 x = ScriptContext_GetVar(ctx);
-    u16 z = ScriptContext_GetVar(ctx);
+    u16 exitDir = ScriptContext_ReadHalfWord(ctx);
 
-    FieldTask_ReturnToUndergroundFromHideaway(ctx->task, x, z);
+    FieldTask_ReturnToUndergroundFromHideaway(ctx->task, exitDir);
     return TRUE;
 }
 

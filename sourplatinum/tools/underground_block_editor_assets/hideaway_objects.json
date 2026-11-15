@@ -13,11 +13,16 @@
   {"key": "rock_mound", "label": "Rock mound", "prop": 53, "scale": 0.5},
   {"key": "crater", "label": "Crater", "prop": 72, "walkable": true},
   {"key": "sand_pit", "label": "Boulder", "prop": 272},
+  {"key": "rock_route", "label": "Rock", "map": 61, "texture_set": "map_texture_set_010", "material": "imped", "rect": [0, 32, 32, 32], "w": 2, "h": 2},
+  {"key": "rock_route_small", "label": "Small rock", "map": 61, "texture_set": "map_texture_set_010", "material": "imped", "rect": [32, 48, 16, 16]},
+  {"key": "rock_route_white", "label": "Small white rock", "map": 61, "texture_set": "map_texture_set_010", "material": "imped", "rect": [48, 48, 16, 16]},
+  {"key": "rock_coronet", "label": "Dark rock", "map": 374, "texture_set": "map_texture_set_068", "material": "dun_imped", "rect": [0, 32, 32, 32], "w": 2, "h": 2},
+  {"key": "rock_coronet_small", "label": "Small dark rock", "map": 374, "texture_set": "map_texture_set_068", "material": "dun_imped", "rect": [32, 48, 16, 16]},
   {"key": "lava_pool", "label": "Lava pool", "prop": 584, "scale": 0.5},
-  {"key": "rock_big_bright", "label": "Big rock", "map": 75, "texture_set": "map_texture_set_006", "materials": ["searock"], "radius": 24},
-  {"key": "rock_small_bright2", "label": "Small rock", "map": 75, "texture_set": "map_texture_set_006", "materials": ["searock"], "radius": 24, "scale": 0.5},
+  {"key": "rock_big_bright", "label": "Water rock", "map": 75, "texture_set": "map_texture_set_006", "materials": ["searock"], "radius": 24},
+  {"key": "rock_small_bright2", "label": "Small water rock", "map": 75, "texture_set": "map_texture_set_006", "materials": ["searock"], "radius": 24, "scale": 0.5},
   {"key": "rock_small_bright", "label": "Pebbles", "map": 23, "texture_set": "map_texture_set_007", "materials": ["c3_iwa_s"], "radius": 24},
   {"key": "rock_large_bright", "label": "Dark pebbles", "map": 23, "texture_set": "map_texture_set_007", "materials": ["c3_iwa_l"], "radius": 24},
-  {"key": "rock_dark", "label": "Big dark rock", "map": 374, "texture_set": "map_texture_set_068", "materials": ["dun_srock"], "radius": 24},
-  {"key": "rock_small_dark", "label": "Small dark rock", "map": 374, "texture_set": "map_texture_set_068", "materials": ["dun_srock"], "radius": 24, "scale": 0.5}
+  {"key": "rock_dark", "label": "Dark water rock", "map": 374, "texture_set": "map_texture_set_068", "materials": ["dun_srock"], "radius": 24},
+  {"key": "rock_small_dark", "label": "Small dark water rock", "map": 374, "texture_set": "map_texture_set_068", "materials": ["dun_srock"], "radius": 24, "scale": 0.5}
 ]

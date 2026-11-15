@@ -22,26 +22,6 @@
             "length": 1,
             "var": "VAR_MAP_LOCAL_0x00",
             "value": 0
-        },
-        {
-            "script": 3,
-            "x": 28,
-            "z": 16,
-            "y": 0,
-            "width": 1,
-            "length": 1,
-            "var": "VAR_MAP_LOCAL_0x00",
-            "value": 0
-        },
-        {
-            "script": 4,
-            "x": 16,
-            "z": 27,
-            "y": 0,
-            "width": 1,
-            "length": 1,
-            "var": "VAR_MAP_LOCAL_0x00",
-            "value": 0
         }
     ]
 }

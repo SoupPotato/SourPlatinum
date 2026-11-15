@@ -90,6 +90,7 @@ void UndergroundMan_InitCoordsOrderingState(int orderedArrayLength, GetCoordinat
 void UndergroundMan_OpenMenu(void);
 void UndergroundMan_ProgressInteractCooldown(void);
 void UndergroundMan_ProcessInteract(u8 flags);
+BOOL UndergroundMan_TryEnterHideaway(int dir);
 int CommPacketSizeOf_InteractEvent(void);
 void UndergroundMan_ProcessInteractEvent(int netID, int unused1, void *data, void *unused3);
 void UndergroundMan_Process(void);

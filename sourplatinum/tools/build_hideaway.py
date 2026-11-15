@@ -69,7 +69,10 @@ STOREY = 16.0
 COLL_FLOOR = 0x0008
 COLL_BLOCK = 0x8000
 COLL_WATER = 0x0010
+OUTPUT_NAMES = {'sea_still': 'sea', 'lakep': 'lakep.1', 'magma': 'hmagma'}
+WORLD_SCALE = {'magma': 0.8}
 NOT_SURFABLE = ('magma',)
+GLOWING = ('magma',)
 WATER_SURFACE = 8.0
 WALL_TEXTURES = ['dun_wall_n', 'dun_wall_s', 'dun_wall_e', 'dun_wall_w', 'dun_wall_c', 'dun_floor', 'dun_floor2']
 DOOR_TEXTURES = ['dun_dhole', 'dun_ent2']
@@ -388,13 +391,15 @@ class Hideaway:
             return untransform(pieces[best[0]]['tris'], best[1])
         self.missing[sig] = self.missing.get(sig, 0) + 1
         best = None
-        for cand in pieces:
-            if cand[4] != sig[4]:
-                continue
-            score = sum(w for w, a, b in zip(WEIGHTS, cand, sig) if a != b)
-            if best is None or score < best[0]:
-                best = (score, cand)
-        return pieces[best[1]]['tris'] if best else []
+        for m in SYMMETRIES:
+            t = transformed_sig(sig, m)
+            for cand in pieces:
+                if cand[4] != t[4]:
+                    continue
+                score = (sum(w for w, a, b in zip(WEIGHTS, cand, t) if a != b), -pieces[cand]['count'])
+                if best is None or score < best[0]:
+                    best = (score, cand, m)
+        return untransform(pieces[best[1]]['tris'], best[2]) if best else []
 
     def nearest_paint(self, c, r, kind):
         if self.grid[r][c] == kind and self.paint[r][c]:
@@ -512,9 +517,12 @@ class Hideaway:
                     pos = (c + cell['dx'], r + cell['dy'])
                     if not self.inside(*pos) or self.L[pos[1]][pos[0]] != want:
                         self.warnings.append('exit at %d,%d needs a straight wall 3 tiles wide with floor in front' % (c, r))
-                    tris = []
+                    own = self.inside(*pos) and self.grid[pos[1]][pos[0]] == '.' and self.L[pos[1]][pos[0]] == base and pos not in self.stamped
+                    tris = [t for t in tiles[pos] if max(p[2] for p in t['p']) < base * STOREY + 1.0] if own else []
                     for t in cell['tris']:
                         mat, uv, world = t['m'], t['uv'], False
+                        if (mat in BASE_FLOORS or mat == 'dun_ent2') and max(p[2] for p in t['p']) < 1.0 and own:
+                            continue
                         if (mat in BASE_FLOORS or mat == 'dun_ent2') and max(p[2] for p in t['p']) < 1.0 and self.inside(*pos):
                             mat, world = self.paint_at(pos[0], pos[1], base), True
                         elif mat == 'black':
@@ -609,11 +617,12 @@ class Hideaway:
                 pts = [(x0 + p[0], y0 + p[1], FLOOR_LEVEL + p[2]) for p in t['p']]
                 uvs = [tuple(u) for u in t['uv']]
                 if t['w']:
-                    w, h = sizes[mat]
+                    w, h = [v * WORLD_SCALE.get(mat, 1.0) for v in sizes[mat]]
                     uvs = [((gx0 + p[0]) / w, (gy0 + p[1]) / h) for p in t['p']]
                 su = math.floor(min(u[0] for u in uvs))
                 sv = math.floor(min(u[1] for u in uvs))
-                holder.faces.append((mat, pts, [(u[0] - su, u[1] - sv) for u in uvs], [tuple(c[k] * self.mult[k] for k in range(3)) for c in t['c']]))
+                cols = [[1.0, 1.0, 1.0]] * len(t['c']) if mat in GLOWING else t['c']
+                holder.faces.append((mat, pts, [(u[0] - su, u[1] - sv) for u in uvs], [tuple(c[k] * self.mult[k] for k in range(3)) for c in cols]))
         for my in range(self.h // 32):
             for mx in range(self.w // 32):
                 maps.setdefault((mx, my), Faces('%s_%d_%d' % (self.name, mx, my)))
@@ -626,6 +635,8 @@ class Hideaway:
             cx = -B.HALF + (o['x'] - mx * 32 + w / 2.0) * B.T
             cy = B.HALF - (o['z'] - my * 32 + h / 2.0) * B.T
             cz = FLOOR_LEVEL + self.L[o['z']][o['x']] * STOREY
+            if self.grid[o['z']][o['x']] == '~':
+                cz -= WATER_SURFACE
             ca, sa = [(1, 0), (0, 1), (-1, 0), (0, -1)][o.get('rot', 0) % 4]
             holder = maps[(mx, my)]
             for g in mesh['groups']:
@@ -784,6 +795,9 @@ def build(path, out_dir=None):
     out_dir = out_dir or os.path.join(ROOT, 'build', 'hideaways', hide.name)
     os.makedirs(out_dir, exist_ok=True)
     maps, paths = hide.build()
+    paths = {OUTPUT_NAMES.get(n, n): p for n, p in paths.items()}
+    for holder in maps.values():
+        holder.faces = [(OUTPUT_NAMES.get(f[0], f[0]),) + tuple(f[1:]) for f in holder.faces]
     conv = B.find_converter()
     if not conv:
         print('g3dcvtr.exe not found; set G3DCVTR to its path')

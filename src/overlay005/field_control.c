@@ -363,6 +363,10 @@ BOOL FieldInput_Process_Underground(FieldInput *input, FieldSystem *fieldSystem)
         return TRUE;
     }
 
+    if (input->mapTransition && input->transitionDir != DIR_NONE && UndergroundMan_TryEnterHideaway(input->transitionDir)) {
+        return TRUE;
+    }
+
     if (sub_020363A0() || CommPlayer_GetMovementTimer(CommSys_CurNetId()) != 0) {
         return FALSE;
     }

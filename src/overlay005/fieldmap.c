@@ -351,6 +351,11 @@ static BOOL FieldMap_Exit(ApplicationManager *appMan, int *param1)
                 Overlay_UnloadByID(FS_OVERLAY_ID(overlay9));
             }
 
+            if (fieldSystem->mapLoadType == MAP_LOAD_TYPE_OVERWORLD && gSystem.whichScreenIs3D != DS_SCREEN_MAIN) {
+                gSystem.whichScreenIs3D = DS_SCREEN_MAIN;
+                GXLayers_SwapDisplay();
+            }
+
             return TRUE;
         }
         break;

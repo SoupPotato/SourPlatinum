@@ -83,6 +83,63 @@ for name in ('dun_dhole', 'dun_ent2'):
     tex[name] = data_uri(os.path.join(ASSETS, name + '.png'))
     sizes[name] = png_size(os.path.join(ASSETS, name + '.png'))
 
+
+def tile_animations():
+    import nitro_tex
+    import make_tile_animations as TA
+    import build_hideaway as BH
+    if not os.path.exists(TA.REGISTRY) or not os.path.exists(TA.NARC):
+        return {}
+    registry = json.load(open(TA.REGISTRY))
+    editor_key = {v: k for k, v in BH.OUTPUT_NAMES.items()}
+    members = TA.read_narc(TA.NARC)
+    count = struct.unpack_from('<I', members[0], 0)[0]
+    out = {}
+    for i in range(count):
+        entry = members[0][4 + i * TA.ENTRY_SIZE:4 + (i + 1) * TA.ENTRY_SIZE]
+        name = entry[:16].split(b'\0')[0].decode('latin-1')
+        key = 'floors/' + editor_key.get(name, name)
+        if name not in registry or key not in tex:
+            continue
+        reg = registry[name]
+        frames = list(nitro_tex.textures(members[1 + i]).values())
+        steps = []
+        for k in range(18):
+            frame, time = entry[16 + 2 * k], entry[17 + 2 * k]
+            if frame == 0xff:
+                break
+            steps.append((frame, max(1, time)))
+        if len(steps) < 2 or any(f >= len(frames) for f, t in steps):
+            continue
+        uris = {}
+        for f, t in steps:
+            if f not in uris:
+                ft = dict(frames[f], palette=reg['palette'], color0=reg['color0'])
+                uris[f] = 'data:image/png;base64,' + base64.b64encode(png_bytes(ft['width'], ft['height'], TA.to_rgba(ft))).decode()
+        order = sorted(uris)
+        out[key] = {'frames': [uris[f] for f in order], 'steps': [[order.index(f), t] for f, t in steps]}
+    return out
+
+
+anims = tile_animations()
+
+
+def installed_hideaways():
+    state_path = os.path.join(ASSETS, 'installed_hideaways.json')
+    state = json.load(open(state_path)).get('hideaways', {}) if os.path.exists(state_path) else {}
+    hide_dir = os.path.join(ASSETS, 'hideaways')
+    out = {}
+    for fn in sorted(os.listdir(hide_dir)) if os.path.isdir(hide_dir) else []:
+        if not fn.endswith('.json'):
+            continue
+        d = json.load(open(os.path.join(hide_dir, fn)))
+        name = d.get('name') or fn[:-5]
+        out[name] = {'data': d, 'header': (state.get(name) or {}).get('header')}
+    return out
+
+
+installed = installed_hideaways()
+
 props = {}
 catalogue = os.path.join(ASSETS, 'hideaway_objects.json')
 if os.path.exists(catalogue):
@@ -172,8 +229,10 @@ kbd { background: #00000055; border: 1px solid var(--line); border-radius: 3px; 
   <button id="undo">Undo</button>
   <button id="redo">Redo</button>
   <button id="new">New</button>
-  <button id="save">Save hideaway file</button>
+  <button id="saveRepo" title="Save into sourplatinum/tools/underground_block_editor_assets/hideaways">Save to game folder</button>
+  <button id="save">Download hideaway file</button>
   <label class="btn">Open hideaway file<input id="open" type="file" accept=".json" hidden></label>
+  <select id="installed" title="Open a hideaway that is in the game"><option value="">Open in-game hideaway...</option></select>
   <button id="toggle3d" class="on">3D view</button>
   <button id="resetView">Reset camera</button>
 </header>
@@ -183,6 +242,7 @@ kbd { background: #00000055; border: 1px solid var(--line); border-radius: 3px; 
   <label>Brightness <input type="range" id="brightness" min="40" max="100" step="5" style="vertical-align:middle"> <span id="brightnessValue"></span></label>
   <label>Battle background <select id="battleBg"></select></label>
   <label>Battle ground <select id="battleTerrain"></select></label>
+  <label title="The game map this room uses. Leave empty to make one from the hideaway name. Two rooms must not share one.">Map header <input type="text" id="mapHeader" size="40" spellcheck="false"></label>
 </div>
 <main>
   <canvas id="grid"></canvas>
@@ -258,6 +318,8 @@ kbd { background: #00000055; border: 1px solid var(--line); border-radius: 3px; 
 <script>
 const BIOMES = __BIOMES__;
 const HTEX = __HTEX__;
+const ANIM = __ANIM__;
+const INSTALLED = __INSTALLED__;
 const HSIZE = __HSIZE__;
 const FLOORS = __FLOORS__;
 const PROPS = __PROPS__;
@@ -270,6 +332,7 @@ const BGS = __BGS__;
 const TERRAINS = __TERRAINS__;
 const LIGHTING = __LIGHTING__;
 const SPECIES = __SPECIES__;
+const WORLD_SCALE = { magma: 0.8 };
 const BATTLE = __BATTLE__;
 const LIGHTINGS = {};
 for (const [k, v] of Object.entries(LIGHTING)) if (k !== 'reference') LIGHTINGS[k] = v.label;
@@ -952,6 +1015,8 @@ function refreshSettings() {
   document.getElementById('brightnessValue').textContent = Math.round(brightness() * 100) + '%';
   document.getElementById('battleBg').value = extra.battle_bg || 'BACKGROUND_CAVE_3';
   document.getElementById('battleTerrain').value = extra.battle_terrain || DEFAULT_TERRAIN[biome] || 'TERRAIN_CAVE';
+  document.getElementById('mapHeader').value = extra.header || '';
+  document.getElementById('mapHeader').placeholder = autoHeader();
   drawPreviews();
 }
 function setting(key, value, dflt) {
@@ -965,6 +1030,15 @@ document.getElementById('lighting').onchange = e => setting('lighting', e.target
 document.getElementById('brightness').oninput = e => setting('brightness', +e.target.value / 100, 1);
 document.getElementById('battleBg').onchange = e => setting('battle_bg', e.target.value, 'BACKGROUND_CAVE_3');
 document.getElementById('battleTerrain').onchange = e => setting('battle_terrain', e.target.value, DEFAULT_TERRAIN[biome] || 'TERRAIN_CAVE');
+function autoHeader() {
+  return 'MAP_HEADER_GRAND_UNDERGROUND_' + (document.getElementById('name').value || 'hideaway').toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+}
+document.getElementById('mapHeader').onchange = e => {
+  let v = e.target.value.trim().toUpperCase().replace(/[^A-Z0-9_]+/g, '_');
+  if (v && !v.startsWith('MAP_HEADER_')) v = 'MAP_HEADER_GRAND_UNDERGROUND_' + v;
+  setting('header', v, '');
+};
+document.getElementById('name').addEventListener('input', () => { document.getElementById('mapHeader').placeholder = autoHeader(); });
 
 document.getElementById('size').onchange = e => {
   const n = parseInt(e.target.value, 10);
@@ -1005,6 +1079,7 @@ document.getElementById('save').onclick = () => {
   URL.revokeObjectURL(a.href);
 };
 
+let loadedName = null;
 function openData(d, fallbackName) {
   const n = Array.isArray(d.tiles) ? d.tiles.length : 0;
   if ((n !== 32 && n !== 64) || d.tiles.some(r => r.length !== n)) { alert('Not a 32x32 or 64x64 hideaway file'); return false; }
@@ -1015,11 +1090,81 @@ function openData(d, fallbackName) {
   fromFile(d);
   N = n; resizeGrid();
   document.getElementById('name').value = d.name || fallbackName || 'hideaway';
+  loadedName = document.getElementById('name').value;
   buildTexPalette();
   refreshSettings();
   draw();
   return true;
 }
+
+{
+  const sel = document.getElementById('installed');
+  for (const [name, h] of Object.entries(INSTALLED)) {
+    const o = document.createElement('option');
+    o.value = name;
+    o.textContent = name + (h.header ? ' (' + h.header.replace(/^MAP_HEADER_/, '') + ')' : '');
+    sel.appendChild(o);
+  }
+  sel.onchange = () => {
+    const h = INSTALLED[sel.value];
+    sel.value = '';
+    if (!h) return;
+    before = snapshot();
+    if (openData(JSON.parse(JSON.stringify(h.data)), h.data.name)) { undoStack.push(before); redoStack.length = 0; }
+    before = null;
+  };
+}
+
+function idb(mode, fn) {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('ugHideawayEditor', 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('handles');
+    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      const tx = req.result.transaction('handles', mode);
+      const r = fn(tx.objectStore('handles'));
+      tx.oncomplete = () => resolve(r && r.result);
+      tx.onerror = () => reject(tx.error);
+    };
+  });
+}
+let repoDir = null;
+async function hideawayFolder() {
+  if (!repoDir) { try { repoDir = await idb('readonly', st => st.get('hideaways')); } catch (e) { repoDir = null; } }
+  if (repoDir) {
+    let perm = await repoDir.queryPermission({ mode: 'readwrite' });
+    if (perm !== 'granted') perm = await repoDir.requestPermission({ mode: 'readwrite' });
+    if (perm === 'granted') return repoDir;
+  }
+  alert('Choose the hideaways folder:\nsourplatinum/tools/underground_block_editor_assets/hideaways');
+  const dir = await window.showDirectoryPicker({ id: 'ugHideaways', mode: 'readwrite' });
+  if (dir.name !== 'hideaways' && !confirm('That folder is called "' + dir.name + '", not "hideaways". Save there anyway?')) return null;
+  repoDir = dir;
+  try { await idb('readwrite', st => st.put(dir, 'hideaways')); } catch (e) {}
+  return dir;
+}
+document.getElementById('saveRepo').onclick = async () => {
+  if (!window.showDirectoryPicker) { alert('Saving into a folder needs Chrome or Edge. Use "Download hideaway file" and copy it into the hideaways folder instead.'); return; }
+  const d = toFile();
+  const name = (d.name || '').trim();
+  if (!/^[A-Za-z0-9_-]+$/.test(name)) { alert('Give the hideaway a name using only letters, numbers, _ and - first.'); return; }
+  try {
+    const dir = await hideawayFolder();
+    if (!dir) return;
+    let exists = false;
+    try { await dir.getFileHandle(name + '.json'); exists = true; } catch (e) {}
+    if (exists && name !== loadedName && !confirm(name + '.json already exists in the hideaways folder. Replace it?')) return;
+    const fh = await dir.getFileHandle(name + '.json', { create: true });
+    const w = await fh.createWritable();
+    await w.write(JSON.stringify(d, null, 1));
+    await w.close();
+    loadedName = name;
+    alert('Saved ' + name + '.json to the hideaways folder.\nRun install_hideaways.py to put it in the game.');
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    alert('Could not save: ' + (e && e.message || e));
+  }
+};
 
 document.getElementById('open').onchange = e => {
   const f = e.target.files[0]; if (!f) return;
@@ -1101,11 +1246,15 @@ setTool('.');
     }
     if (!best) {
       let score = null;
-      for (const cand of Object.keys(pieces)) {
-        if (cand[4] !== sig[4]) continue;
-        let s = 0;
-        for (let i = 0; i < 9; i++) if (cand[i] !== sig[i]) s += WEIGHTS[i];
-        if (score === null || s < score) { score = s; best = [cand, SYMMETRIES[0]]; }
+      for (const m of SYMMETRIES) {
+        const t = transformedSig(sig, m);
+        for (const cand of Object.keys(pieces)) {
+          if (cand[4] !== t[4]) continue;
+          let s = 0;
+          for (let i = 0; i < 9; i++) if (cand[i] !== t[i]) s += WEIGHTS[i];
+          s = s * 1e6 - pieces[cand].count;
+          if (score === null || s < score) { score = s; best = [cand, m]; }
+        }
       }
     }
     return (waterCache[ck] = best ? untransform(pieces[best[0]].tris, best[1]) : []);
@@ -1209,6 +1358,7 @@ setTool('.');
         tiles[z].push(out);
       }
     }
+    const stampedCells = new Set();
     for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
       if (T[z][x] !== 'X') continue;
       const f = exitFront(x, z);
@@ -1218,11 +1368,15 @@ setTool('.');
       for (const cell of st.cells) {
         const xx = x + cell.dx, zz = z + cell.dy;
         if (!inside(xx, zz)) continue;
-        const out = [];
+        const own = T[zz][xx] === '.' && L[zz][xx] === base && !stampedCells.has(xx + ',' + zz);
+        const out = own ? tiles[zz][xx].filter(t => Math.max(...t.p.map(q => q[2])) < base * STOREY + 1) : [];
+        stampedCells.add(xx + ',' + zz);
         for (const tr of cell.tris) {
           if (tr.m === 'black') continue;
           const p = tr.p.map(q => [q[0], q[1], q[2] + base * STOREY]);
-          if ((BASE_FLOORS.includes(tr.m) || tr.m === 'dun_ent2') && Math.max(...tr.p.map(q => q[2])) < 1) out.push({ path: texPath(paintAt(xx, zz, base)), p, uv: tr.uv, c: tr.c, w: true });
+          const ground = (BASE_FLOORS.includes(tr.m) || tr.m === 'dun_ent2') && Math.max(...tr.p.map(q => q[2])) < 1;
+          if (ground && own) continue;
+          if (ground) out.push({ path: texPath(paintAt(xx, zz, base)), p, uv: tr.uv, c: tr.c, w: true });
           else out.push({ path: matPath(tr.m), p, uv: tr.uv, c: tr.c, w: false });
         }
         tiles[zz][xx] = out;
@@ -1233,11 +1387,12 @@ setTool('.');
       const x0 = -half + 16 * x, y0 = half - 16 * (z + 1), gx0 = 16 * x, gy0 = 16 * (N - z - 1);
       for (const tr of tiles[z][x]) {
         const g = groups[tr.path] || (groups[tr.path] = Group());
-        const sz = HSIZE[tr.path] || [16, 16];
+        const scale = WORLD_SCALE[tr.path.split('/').pop()] || 1;
+        const sz = (HSIZE[tr.path] || [16, 16]).map(v => v * scale);
         for (let k = 0; k < 3; k++) {
           const p = tr.p[k];
           const uv = tr.w ? [(gx0 + p[0]) / sz[0], (gy0 + p[1]) / sz[1]] : tr.uv[k];
-          push(g, [x0 + p[0], y0 + p[1], p[2]], uv, tr.c[k].map((v, j) => v * bright[j]));
+          push(g, [x0 + p[0], y0 + p[1], p[2]], uv, tr.c[k].map((v, j) => (tr.path === 'floors/magma' ? 1 : v) * bright[j]));
         }
       }
     }
@@ -1261,9 +1416,34 @@ setTool('.');
       const see = TEX_ALPHA[src];
       if (see) t.format = THREE.RGBFormat;
       mats[src] = new THREE.MeshBasicMaterial({ map: t, vertexColors: true, side: THREE.DoubleSide, alphaTest: blend ? 0.02 : (see ? 0 : 0.1), transparent: blend || !!see, opacity: see || 1, depthWrite: !(blend || see) });
+      const anim = ANIM_BY_SRC[src];
+      if (anim) {
+        const frames = anim.frames.map(f => {
+          const ft = loader.load(f);
+          ft.wrapS = ft.wrapT = THREE.RepeatWrapping;
+          ft.magFilter = ft.minFilter = THREE.NearestFilter;
+          if (see) ft.format = THREE.RGBFormat;
+          return ft;
+        });
+        animated.push({ mat: mats[src], frames, steps: anim.steps, step: 0, count: 0 });
+      }
     }
     return mats[src];
   }
+  const ANIM_BY_SRC = {};
+  for (const [k, a] of Object.entries(ANIM)) if (HTEX[k]) ANIM_BY_SRC[HTEX[k]] = a;
+  const animated = [];
+  setInterval(() => {
+    let changed = false;
+    for (const a of animated) {
+      if (++a.count < a.steps[a.step][1]) continue;
+      a.count = 0;
+      a.step = (a.step + 1) % a.steps.length;
+      const t = a.frames[a.steps[a.step][0]];
+      if (a.mat.map !== t) { a.mat.map = t; changed = true; }
+    }
+    if (changed && !view.hidden && meshes.some(m => animated.some(a => a.mat === m.material))) render();
+  }, 1000 / 30);
   const plain = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
   let meshes = [];
 
@@ -1303,7 +1483,7 @@ setTool('.');
     for (const o of objects) {
       const p = PROPS[o.key];
       const w = o.w || 1, h = o.h || 1;
-      const cx = -half + 16 * (o.x + w / 2), cy = half - 16 * (o.z + h / 2), cz = built.L[o.z][o.x] * STOREY;
+      const cx = -half + 16 * (o.x + w / 2), cy = half - 16 * (o.z + h / 2), cz = built.L[o.z][o.x] * STOREY - (T[o.z][o.x] === '~' ? 8 : 0);
       const a = (o.rot || 0) * Math.PI / 2, ca = Math.round(Math.cos(a)), sa = Math.round(Math.sin(a));
       if (p && p.mesh) {
         for (const g of p.mesh) {
@@ -1373,7 +1553,7 @@ setTool('.');
 </html>
 '''
 
-out = (html.replace('__BIOMES__', json.dumps(biomes)).replace('__HTEX__', json.dumps(tex)).replace('__HSIZE__', json.dumps(sizes))
+out = (html.replace('__BIOMES__', json.dumps(biomes)).replace('__HTEX__', json.dumps(tex)).replace('__ANIM__', json.dumps(anims)).replace('__INSTALLED__', json.dumps(installed, separators=(',', ':'))).replace('__HSIZE__', json.dumps(sizes))
        .replace('__FLOORS__', json.dumps(floors)).replace('__PROPS__', json.dumps(props, separators=(',', ':')))
        .replace('__KIT__', json.dumps(kit, separators=(',', ':'))).replace('__EDGES__', json.dumps(edges, separators=(',', ':')))
        .replace('__WATER__', json.dumps(water_kit, separators=(',', ':'))).replace('__ALPHA__', json.dumps(alpha))

@@ -40,7 +40,7 @@ MATERIALS = [
     ('ug_map_stem', 'ug_wall_stem2', 2, 6),
 ]
 DOOR_PIECE = json.load(open(os.path.join(ASSETS, 'door_piece.json')))
-DOOR_FLOOR_DEPTH = 16.0
+DOOR_FLOOR_DEPTH = 0.0
 USED_HEIGHT = {'ug_map_wall': 48}
 
 
@@ -263,6 +263,7 @@ def sample(mat, p, nrm, color_at=None):
     return (uv[0], uv[1]), tuple(min(1.0, max(0.0, v)) for v in c)
 
 
+GROUND_MATCH = 0.05
 def elevation(name, e):
     upper, total = PROF[name]
     lower = total - upper
@@ -283,6 +284,48 @@ def inverse(name, z):
     if z <= MID:
         return lower * (z - FLOOR) / (MID - FLOOR)
     return lower + upper * min(1.0, (z - MID) / (TOP - MID))
+
+
+def elevation_plane(name, e0, ex, ey, x, y):
+    upper, total = PROF[name]
+    lower = total - upper
+    e = e0 + ex * x + ey * y
+    if e <= 0:
+        return (FLOOR, 0.0, 0.0)
+    if e < lower:
+        k = (MID - FLOOR) / lower
+        return (FLOOR + k * e0, k * ex, k * ey)
+    if e < total:
+        k = (TOP - MID) / upper
+        return (MID + k * (e0 - lower), k * ex, k * ey)
+    return (TOP, 0.0, 0.0)
+
+
+def plane_at(plane, x, y):
+    return plane[0] + plane[1] * x + plane[2] * y
+
+
+def same_plane(p, q):
+    return abs(p[1] - q[1]) < 1e-6 and abs(p[2] - q[2]) < 1e-6 and abs(p[0] - q[0]) < 1e-3
+
+
+def split_by_line(poly, a, b, c):
+    side = [a + b * p[0] + c * p[1] for p in poly]
+    lo, hi = [], []
+    for k in range(len(poly)):
+        p, q = poly[k], poly[(k + 1) % len(poly)]
+        sp, sq = side[k], side[(k + 1) % len(poly)]
+        if sp <= 1e-9:
+            lo.append(p)
+        if sp >= -1e-9:
+            hi.append(p)
+        if (sp < -1e-9 and sq > 1e-9) or (sp > 1e-9 and sq < -1e-9):
+            t = sp / (sp - sq)
+            m = (p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t)
+            lo.append(m)
+            hi.append(m)
+    area = lambda g: abs(sum(g[i][0] * g[(i + 1) % len(g)][1] - g[(i + 1) % len(g)][0] * g[i][1] for i in range(len(g)))) / 2 if len(g) >= 3 else 0.0
+    return (lo if area(lo) > 1e-4 else None), (hi if area(hi) > 1e-4 else None)
 
 
 SOURCE_DIR = os.path.join(ASSETS, 'source_blocks')
@@ -473,7 +516,7 @@ class Block:
                     continue
                 uv, c, inside = hit
                 new_uvs[i] = uv
-                if mat != 'ug_map_ground' or inside:
+                if mat != 'ug_map_ground' or (inside and abs(c[0] - cols[i][0]) < GROUND_MATCH):
                     new_cols[i] = c
             self.faces[k] = (mat, pts, new_uvs, new_cols)
 
@@ -552,6 +595,46 @@ class Block:
     def tile_rect(tx, tz):
         return (-HALF + T * tx, -HALF + T * (tx + 1), HALF - T * (tz + 1), HALF - T * tz)
 
+    def height_plane(self, x, y):
+        tx, tz = int(math.floor((x + HALF) / T)), int(math.floor((HALF - y) / T))
+        best, plane = TOP, (TOP, 0.0, 0.0)
+        for dz in range(-3, 4):
+            for dx in range(-3, 4):
+                if not self.is_floor(tx + dx, tz + dz):
+                    continue
+                x0, x1, y0, y1 = self.tile_rect(tx + dx, tz + dz)
+                px = elevation_plane('E', -x1, 1.0, 0.0, x, y) if x > x1 else (elevation_plane('W', x0, -1.0, 0.0, x, y) if x < x0 else (FLOOR, 0.0, 0.0))
+                py = elevation_plane('N', -y1, 0.0, 1.0, x, y) if y > y1 else (elevation_plane('S', y0, 0.0, -1.0, x, y) if y < y0 else (FLOOR, 0.0, 0.0))
+                zx, zy = plane_at(px, x, y), plane_at(py, x, y)
+                g, gp = (zx, px) if zx >= zy else (zy, py)
+                if g < best - 1e-9:
+                    best, plane = g, gp
+        return best, plane
+
+    def crease_faces(self, poly, depth=0):
+        cx = sum(p[0] for p in poly) / len(poly)
+        cy = sum(p[1] for p in poly) / len(poly)
+        samples = [(p[0] + (cx - p[0]) * 0.02, p[1] + (cy - p[1]) * 0.02) for p in poly]
+        samples += [((poly[k][0] + poly[(k + 1) % len(poly)][0]) / 2 * 0.98 + cx * 0.02,
+                     (poly[k][1] + poly[(k + 1) % len(poly)][1]) / 2 * 0.98 + cy * 0.02) for k in range(len(poly))]
+        samples.append((cx, cy))
+        planes = [self.height_plane(sx, sy)[1] for sx, sy in samples]
+        first = planes[0]
+        other = next((p for p in planes if not same_plane(p, first)), None)
+        if other is None or depth >= 6:
+            pts = [(p[0], p[1], self.height(p[0], p[1])) for p in poly]
+            for k in range(1, len(pts) - 1):
+                self.terrain_face([pts[0], pts[k], pts[k + 1]])
+            return
+        a, b = split_by_line(poly, first[0] - other[0], first[1] - other[1], first[2] - other[2])
+        if a is None or b is None:
+            pts = [(p[0], p[1], self.height(p[0], p[1])) for p in poly]
+            for k in range(1, len(pts) - 1):
+                self.terrain_face([pts[0], pts[k], pts[k + 1]])
+            return
+        self.crease_faces(a, depth + 1)
+        self.crease_faces(b, depth + 1)
+
     def height(self, x, y):
         tx, tz = int(math.floor((x + HALF) / T)), int(math.floor((HALF - y) / T))
         best = TOP
@@ -616,6 +699,9 @@ class Block:
                     if any(r[0] - 1e-3 <= c[0] <= r[1] + 1e-3 and r[2] - 1e-3 <= c[1] <= r[3] + 1e-3 for r in self.region_rects):
                         xs.add(c[0])
                         ys.add(c[1])
+        sx, sy = self.shadow_lines()
+        xs.update(sx)
+        ys.update(sy)
         for d in self.door_frames:
             (xs if d['axis'] == 'x' else ys).update(d['u_lines'])
             (ys if d['axis'] == 'x' else xs).update(d['e_lines'])
@@ -673,11 +759,54 @@ class Block:
                 return y1 - y
         return SHADOW_WIDTH * 4
 
+    def wall_at(self, x, y):
+        return not self.is_floor(int(math.floor((x + HALF) / T)), int(math.floor((HALF - y) / T)))
+
+    def shadow_corner(self, x, y):
+        tx, tz = int(math.floor((x + HALF) / T)), int(math.floor((HALF - y) / T))
+        for a in (tx - 1, tx):
+            for b in (tz - 1, tz):
+                if self.is_floor(a, b) or not (self.is_floor(a + 1, b) and self.is_floor(a, b + 1) and self.is_floor(a + 1, b + 1)):
+                    continue
+                ex = x - (-HALF + T * (a + 1))
+                ey = (HALF - T * (b + 1)) - y
+                if ex >= 0 and ey >= 0 and ex + ey < SHADOW_WIDTH:
+                    return True
+        return False
+
     def floor_shade(self, x, y):
-        west = max(0.0, 1.0 - max(0.0, self.wall_distance(x, y, -1, 0)) / SHADOW_WIDTH)
-        north = max(0.0, 1.0 - max(0.0, self.wall_distance(x, y, 0, 1)) / SHADOW_WIDTH)
-        s = 1.0 - SHADOW_EDGE * max(west, north) - SHADOW_CORNER * min(west, north)
+        dx = self.wall_distance(x, y, -1, 0)
+        dy = self.wall_distance(x, y, 0, 1)
+        west = 1.0 if dx < SHADOW_WIDTH and self.wall_at(x - dx - 0.01, y + dx - 0.01) else 0.0
+        north = 1.0 if dy < SHADOW_WIDTH and self.wall_at(x - dy + 0.01, y + dy + 0.01) else 0.0
+        corner = 1.0 if self.shadow_corner(x, y) else 0.0
+        s = 1.0 - SHADOW_EDGE * max(west, north, corner) - SHADOW_CORNER * min(west, north)
         return (s, s, s)
+
+    def shadow_lines(self):
+        xs, ys = set(), set()
+        for tz in range(32):
+            for tx in range(32):
+                if self.is_floor(tx, tz):
+                    continue
+                x0, x1, y0, y1 = self.tile_rect(tx, tz)
+                if self.is_floor(tx + 1, tz) and self.is_floor(tx, tz - 1):
+                    xs.add(x1 + SHADOW_WIDTH)
+                    ys.add(y1 - SHADOW_WIDTH)
+                if self.is_floor(tx, tz + 1) and self.is_floor(tx - 1, tz):
+                    xs.add(x0 + SHADOW_WIDTH)
+                    ys.add(y0 - SHADOW_WIDTH)
+                if self.is_floor(tx + 1, tz) and self.is_floor(tx, tz + 1) and self.is_floor(tx + 1, tz + 1):
+                    xs.add(x1 + SHADOW_WIDTH)
+                    ys.add(y0 - SHADOW_WIDTH)
+        return xs, ys
+
+    def shade_uniform(self, tri):
+        cx = sum(p[0] for p in tri) / 3
+        cy = sum(p[1] for p in tri) / 3
+        vals = set(round(self.floor_shade(p[0] + (cx - p[0]) * 0.01, p[1] + (cy - p[1]) * 0.01)[0], 3) for p in tri)
+        vals.add(round(self.floor_shade(cx, cy)[0], 3))
+        return len(vals) == 1
 
     def terrain_face(self, pts):
         zs = [p[2] for p in pts]
@@ -730,7 +859,16 @@ class Block:
                 shaded = max(h00, h10, h01, h11) <= FLOOR + 0.01 and any(
                     self.floor_shade(px, py)[0] < 0.999 for px in (xs[i], xs[i + 1]) for py in (ys[j], ys[j + 1]))
                 if shaded:
-                    self.terrain_face([(xs[i], ys[j], h00), (xs[i + 1], ys[j], h10), (xs[i + 1], ys[j + 1], h11), (xs[i], ys[j + 1], h01)])
+                    p00, p10 = (xs[i], ys[j], h00), (xs[i + 1], ys[j], h10)
+                    p01, p11 = (xs[i], ys[j + 1], h01), (xs[i + 1], ys[j + 1], h11)
+                    if self.shade_uniform((p00, p10, p11)) and self.shade_uniform((p00, p11, p01)) and self.shade_uniform((p00, p10, p01)):
+                        self.terrain_face([p00, p10, p11, p01])
+                    elif self.shade_uniform((p00, p10, p11)) and self.shade_uniform((p00, p11, p01)):
+                        self.terrain_face([p00, p10, p11])
+                        self.terrain_face([p00, p11, p01])
+                    else:
+                        self.terrain_face([p00, p10, p01])
+                        self.terrain_face([p10, p11, p01])
                     continue
                 if abs((h00 + h11) - (h10 + h01)) < EPS and abs(hc - (h00 + h11) / 2) < 1e-3:
                     dx, dy = xs[i + 1] - xs[i], ys[j + 1] - ys[j]
@@ -741,12 +879,7 @@ class Block:
                 else:
                     p00, p10 = (xs[i], ys[j], h00), (xs[i + 1], ys[j], h10)
                     p01, p11 = (xs[i], ys[j + 1], h01), (xs[i + 1], ys[j + 1], h11)
-                    if abs((h00 + h11) / 2 - hc) <= abs((h10 + h01) / 2 - hc):
-                        tris = ((p00, p10, p11), (p00, p11, p01))
-                    else:
-                        tris = ((p00, p10, p01), (p10, p11, p01))
-                    for t in tris:
-                        self.terrain_face(list(t))
+                    self.crease_faces([(xs[i], ys[j]), (xs[i + 1], ys[j]), (xs[i + 1], ys[j + 1]), (xs[i], ys[j + 1])])
         done = set()
         for j in range(ny - 1):
             for i in range(nx - 1):
@@ -898,6 +1031,8 @@ class Block:
             U = sub(W(1, 0, 0), W(0, 0, 0))
             E = sub(W(0, 1, 0), W(0, 0, 0))
             for tri in DOOR_PIECE:
+                if tri['kind'] == 'door_floor':
+                    continue
                 pts = []
                 for u, e, h in tri['pts']:
                     if tri['kind'] == 'door_floor':
@@ -912,6 +1047,65 @@ class Block:
                 self.add_face(mat, pts, want, [tuple(v) for v in tri['uvs']], [tuple(c) for c in tri['cols']])
             self.doors.append({'tile': list(d['tile']), 'facing': name})
 
+    def weld(self):
+        cell = 8.0
+        grid = {}
+        for mat, pts, uvs, cols in self.faces:
+            if mat in ('ug_door', 'ug_door_floor'):
+                continue
+            for p in pts:
+                key = (round(p[0], 3), round(p[1], 3), round(p[2], 3))
+                grid.setdefault((int(math.floor(p[0] / cell)), int(math.floor(p[1] / cell))), set()).add(key)
+        out = []
+        for mat, pts, uvs, cols in self.faces:
+            if mat in ('ug_door', 'ug_door_floor'):
+                out.append((mat, pts, uvs, cols))
+                continue
+            poly = []
+            added = False
+            n = len(pts)
+            for k in range(n):
+                a, b = pts[k], pts[(k + 1) % n]
+                poly.append((tuple(a), tuple(uvs[k]), tuple(cols[k])))
+                d = [b[i] - a[i] for i in range(3)]
+                l2 = sum(v * v for v in d)
+                if l2 < 1e-6:
+                    continue
+                found = []
+                for gx in range(int(math.floor(min(a[0], b[0]) / cell)) - 1, int(math.floor(max(a[0], b[0]) / cell)) + 2):
+                    for gy in range(int(math.floor(min(a[1], b[1]) / cell)) - 1, int(math.floor(max(a[1], b[1]) / cell)) + 2):
+                        for v in grid.get((gx, gy), ()):
+                            t = sum((v[i] - a[i]) * d[i] for i in range(3)) / l2
+                            if t <= 1e-3 or t >= 1 - 1e-3:
+                                continue
+                            if sum((a[i] + d[i] * t - v[i]) ** 2 for i in range(3)) < 0.0025:
+                                found.append((t, v))
+                for t, v in sorted(set(found)):
+                    uv = tuple(uvs[k][i] + (uvs[(k + 1) % n][i] - uvs[k][i]) * t for i in range(2))
+                    col = tuple(cols[k][i] + (cols[(k + 1) % n][i] - cols[k][i]) * t for i in range(3))
+                    poly.append((v, uv, col))
+                    added = True
+            if not added:
+                out.append((mat, pts, uvs, cols))
+                continue
+            m = len(poly)
+            corner = {tuple(p) for p in pts}
+            origin = next((k for k in range(m) if poly[k][0] in corner and poly[(k + 1) % m][0] in corner
+                           and poly[(k - 1) % m][0] in corner), None)
+            if origin is not None:
+                ring = poly[origin:] + poly[:origin]
+                for k in range(1, m - 1):
+                    out.append((mat, [ring[0][0], ring[k][0], ring[k + 1][0]], [ring[0][1], ring[k][1], ring[k + 1][1]],
+                                [ring[0][2], ring[k][2], ring[k + 1][2]]))
+                continue
+            c = tuple(sum(p[0][i] for p in poly) / m for i in range(3))
+            cu = tuple(sum(p[1][i] for p in poly) / m for i in range(2))
+            cc = tuple(sum(p[2][i] for p in poly) / m for i in range(3))
+            for k in range(m):
+                p, q = poly[k], poly[(k + 1) % m]
+                out.append((mat, [c, p[0], q[0]], [cu, p[1], q[1]], [cc, p[2], q[2]]))
+        self.faces = out
+
     def build(self):
         self.keep_source()
         start = len(self.faces)
@@ -921,6 +1115,7 @@ class Block:
         self.clip_to_region(rails)
         self.match_faces(start)
         self.build_doors()
+        self.weld()
         fixed = []
         for mat, pts, uvs, cols in self.faces:
             su = math.floor(min(u[0] for u in uvs))
@@ -940,7 +1135,26 @@ def f6(v):
     return '%.6f' % v
 
 
+EXACT_TEXTURES = {}
+if os.path.exists(os.path.join(ASSETS, 'animated_textures.json')):
+    EXACT_TEXTURES.update(json.load(open(os.path.join(ASSETS, 'animated_textures.json'))))
+
+
+def exact_texture_xml(index, name, entry):
+    data = bytes.fromhex(entry['data'])
+    w, h = entry['width'], entry['height']
+    bitmap = ' '.join('%02x%02x' % (data[k + 1], data[k]) for k in range(0, len(data), 2))
+    tex = ('      <tex_image index="%d" name="%s" width="%d" height="%d" original_width="%d" original_height="%d" format="%s" '
+           'color0_mode="%s" palette_name="%s_pl" path="">\n        <bitmap size="%d">%s</bitmap>\n      </tex_image>'
+           % (index, name, w, h, w, h, entry['format'], 'transparency' if entry['color0'] else 'color', name, len(data) // 2, bitmap))
+    pal = '      <tex_palette index="%d" name="%s_pl" color_size="%d">%s</tex_palette>' % (
+        index, name, len(entry['palette']), ' '.join('%04x' % c for c in entry['palette']))
+    return tex, pal, w, h
+
+
 def texture_xml(index, name, original_height=None, path=None):
+    if name in EXACT_TEXTURES:
+        return exact_texture_xml(index, name, EXACT_TEXTURES[name])
     w, h, px = read_png(path or os.path.join(ASSETS, name + '.png'))
     alphas = set(a for row in px for r, g, b, a in row)
     rgb = set(((r >> 3) | ((g >> 3) << 5) | ((b >> 3) << 10)) for row in px for r, g, b, a in row if a > 0)
