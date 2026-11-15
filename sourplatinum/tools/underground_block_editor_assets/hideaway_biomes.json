@@ -1,6 +1,6 @@
 {
   "dazzling": {"label": "Dazzling Cave", "walls": "068", "floor": "s_land3", "floor2": "dun_floor_grey", "path": "dun_floor_grey", "liquid": "puddle"},
-  "fountainspring": {"label": "Fountainspring Cave", "walls": "052", "floor": "flagstone", "floor2": "beach", "path": "nsand", "liquid": "lake"},
+  "fountainspring": {"label": "Fountainspring Cave", "walls": "052", "floor": "s_land", "floor2": "beach", "path": "nsand", "liquid": "lake"},
   "grassland": {"label": "Grassland Cave", "walls": "052", "floor": "ngrass", "floor2": "lgreen", "path": "nsand", "liquid": "lake"},
   "icy": {"label": "Icy Cave", "walls": "068", "floor": "fice_a", "floor2": "blueglay", "path": "blueglay", "liquid": "lake"},
   "riverbank": {"label": "Riverbank Cave", "walls": "052", "floor": "ngrass", "floor2": "beach", "path": "nsand", "liquid": "sea_still"},

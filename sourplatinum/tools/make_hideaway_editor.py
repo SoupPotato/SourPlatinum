@@ -149,7 +149,7 @@ if os.path.exists(catalogue):
             continue
         mesh = json.load(open(mesh_path))
         for g in mesh['groups']:
-            png = os.path.join(OBJ_DIR, mesh['textures'][g['tex']]) if g['tex'] in mesh['textures'] else None
+            png = os.path.join(OBJ_DIR, *mesh['textures'][g['tex']].replace(chr(92), '/').split('/')) if g['tex'] in mesh['textures'] else None
             g['img'] = data_uri(png) if png and os.path.exists(png) else None
         item = {'label': mesh['label'], 'w': mesh['w'], 'h': mesh['h'], 'walkable': mesh.get('walkable', False), 'mesh': mesh['groups']}
         icon = os.path.join(OBJ_DIR, 'icon_' + entry['key'] + '.png')
@@ -271,7 +271,7 @@ kbd { background: #00000055; border: 1px solid var(--line); border-radius: 3px; 
       <h2>Objects <kbd>7</kbd></h2>
       <div class="palette" id="objPalette"></div>
       <div class="row"><button id="rotate">Rotate <kbd>R</kbd></button><button data-tool="erase"><span class="swatch" style="background:#e5484d"></span>Remove object <kbd>8</kbd></button></div>
-      <p id="objHint">Objects stand on the level of the tile under their corner and block the tiles they cover (flowers, craters and pools stay walkable). <b>R</b> turns the next object.</p>
+      <p id="objHint">Objects stand on the level of the tile under their corner and block the tiles they cover (flowers, pebbles, craters and pools stay walkable). <b>R</b> turns the next object.</p>
     </div>
     <div class="panel">
       <h2>Previews</h2>
@@ -319,6 +319,66 @@ kbd { background: #00000055; border: 1px solid var(--line); border-radius: 3px; 
 const BIOMES = __BIOMES__;
 const HTEX = __HTEX__;
 const ANIM = __ANIM__;
+const BANK_RIM_FLOORS = {};
+const BANK_RIM_WALLS = {};
+const PONDS = { seafoam_water: { pond_bank: 'decals/seafoam_pond_bank', pond_band: 'decals/seafoam_pond_band' } };
+const POND_BANK = [[0, 0, 0.98], [2, -0.3, 0.793], [3.2, -2.6, 0.652], [3.7, -6.3, 0.242], [5, -7.6, 0.023]];
+const POND_BAND = [[5, -7.7, 0.41], [8, -7.7, 0.062]];
+function pondTris(sig, gx, gy) {
+  const T = 16, out = [], white = [1, 1, 1];
+  const wet = (dx, dy) => sig[(dy + 1) * 3 + dx + 1] === 'w';
+  const land = { W: !wet(-1, 0), E: !wet(1, 0), N: !wet(0, -1), S: !wet(0, 1) };
+  const quad = (m, pts, uvs, w) => {
+    for (const [a0, b0, c0] of [[0, 1, 2], [0, 2, 3]]) {
+      let a = a0, b = b0, c = c0;
+      const area = (pts[b][0] - pts[a][0]) * (pts[c][1] - pts[a][1]) - (pts[c][0] - pts[a][0]) * (pts[b][1] - pts[a][1]);
+      if (Math.abs(area) < 1e-6) continue;
+      if (area < 0) [b, c] = [c, b];
+      out.push({ m, p: [pts[a], pts[b], pts[c]], uv: [uvs[a], uvs[b], uvs[c]], c: [white, white, white], w: !!w });
+    }
+  };
+  quad('water', [[0, 0, -8], [T, 0, -8], [T, T, -8], [0, T, -8]], [[0, 0], [0, 0], [0, 0], [0, 0]], true);
+  const chamfer = d => Math.max(0, Math.min(4, 8 - d));
+  const frame = { W: (d, s) => [d, s], E: (d, s) => [T - d, s], S: (d, s) => [s, d], N: (d, s) => [s, T - d] };
+  const ends = { W: ['S', 'N'], E: ['S', 'N'], S: ['W', 'E'], N: ['W', 'E'] };
+  const along = { W: gy, E: gy, S: gx, N: gx };
+  const strip = (side, prof, m) => {
+    const segs = prof.map(([d, zz, v]) => [d, zz, v, land[ends[side][0]] ? d + chamfer(d) : 0, land[ends[side][1]] ? T - d - chamfer(d) : T]);
+    for (let i = 0; i + 1 < segs.length; i++) {
+      const [d0, z0, v0, l0, h0] = segs[i], [d1, z1, v1, l1, h1] = segs[i + 1];
+      quad(m, [[...frame[side](d0, l0), z0], [...frame[side](d0, h0), z0], [...frame[side](d1, h1), z1], [...frame[side](d1, l1), z1]],
+        [[(along[side] + l0) / T, v0], [(along[side] + h0) / T, v0], [(along[side] + h1) / T, v1], [(along[side] + l1) / T, v1]]);
+    }
+  };
+  const corner = (cx, cy, sx, sy, prof, m, chamfered) => {
+    const ptsOf = d => chamfered ? [[cx + sx * d, cy + sy * (d + chamfer(d))], [cx + sx * (d + chamfer(d)), cy + sy * d]] : [[cx, cy + sy * d], [cx + sx * d, cy]];
+    for (let i = 0; i + 1 < prof.length; i++) {
+      const [d0, z0, v0] = prof[i], [d1, z1, v1] = prof[i + 1];
+      const [a0, b0] = ptsOf(d0), [a1, b1] = ptsOf(d1);
+      const n0 = Math.hypot(b0[0] - a0[0], b0[1] - a0[1]) / T, n1 = Math.hypot(b1[0] - a1[0], b1[1] - a1[1]) / T;
+      quad(m, [[...a0, z0], [...b0, z0], [...b1, z1], [...a1, z1]], [[0, v0], [n0, v0], [n1, v1], [0, v1]]);
+    }
+  };
+  for (const side of ['W', 'E', 'S', 'N']) if (land[side]) { strip(side, POND_BANK, 'pond_bank'); strip(side, POND_BAND, 'pond_band'); }
+  for (const [h, v, cx, cy, sx, sy, dx, dy] of [['W', 'S', 0, 0, 1, 1, -1, 1], ['W', 'N', 0, T, 1, -1, -1, -1], ['E', 'S', T, 0, -1, 1, 1, 1], ['E', 'N', T, T, -1, -1, 1, -1]]) {
+    if (land[h] && land[v]) {
+      corner(cx, cy, sx, sy, POND_BANK, 'pond_bank', true);
+      corner(cx, cy, sx, sy, POND_BAND, 'pond_band', true);
+      const k = chamfer(0);
+      quad('floor', [[cx, cy, 0], [cx + sx * k, cy, 0], [cx, cy + sy * k, 0], [cx, cy + sy * k, 0]], [[0, 0], [0, 0], [0, 0], [0, 0]], true);
+    } else if (!land[h] && !land[v] && !wet(dx, dy)) {
+      corner(cx, cy, sx, sy, POND_BANK, 'pond_bank', false);
+      corner(cx, cy, sx, sy, POND_BAND, 'pond_band', false);
+    }
+  }
+  return out;
+}
+function bankUvs(pts, gx, gy) {
+  const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+  const side = [[cx, 'W'], [16 - cx, 'E'], [cy, 'S'], [16 - cy, 'N']].sort((a, b) => a[0] - b[0])[0][1];
+  return pts.map(p => side === 'W' ? [p[0] / 8, (gy + p[1]) / 32] : side === 'E' ? [(16 - p[0]) / 8, (gy + p[1]) / 32]
+    : side === 'S' ? [p[1] / 8, (gx + p[0]) / 32] : [(16 - p[1]) / 8, (gx + p[0]) / 32]);
+}
 const INSTALLED = __INSTALLED__;
 const HSIZE = __HSIZE__;
 const FLOORS = __FLOORS__;
@@ -393,7 +453,7 @@ function edgeFor(x, z, lv) {
   const entry = EDGES.families[fam].masks[mask] || EDGES.canonical[canonMask(mask)];
   if (!entry) return { fill: fam };
   const corners = entry[(x % 2) + '' + (z % 2)] || Object.values(entry)[0];
-  return { sheet: 'floors/' + EDGE_OF[fam], corners };
+  return { sheet: 'floors/' + EDGE_OF[fam], corners, overlay: !!EDGES.families[fam].overlay };
 }
 function edgeUV(corners, px, py) {
   const s = px / 16, t = py / 16, [nw, ne, se, sw] = corners;
@@ -810,7 +870,8 @@ levelButtons('liquidLevels', [-3, -2, -1, 0, 1], v => { liquidLevel = v; }, '~')
 function buildTexPalette() {
   const pal = document.getElementById('texPalette');
   pal.innerHTML = '';
-  const keys = [null, 'rock', 'cave', '@floor', '@floor2', '@path', '@liquid'].concat(FLOORS);
+  const typed = new Set(['floor', 'floor2', 'path', 'liquid'].map(s => BIOMES[biome][s]));
+  const keys = [null, 'rock', 'cave', '@floor', '@floor2', '@path', '@liquid'].concat(FLOORS.filter(f => !typed.has(f)));
   for (const k of keys) {
     const b = document.createElement('button');
     if (k !== null) b.dataset.key = k; else b.dataset.key = '';
@@ -1268,7 +1329,7 @@ setTool('.');
       if ((T[z][x] !== '.' && T[z][x] !== '~') || SL[z][x]) return null;
       let sig = '';
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-        if (inside(x + dx, z + dy) && L[z + dy][x + dx] !== lvl) return null;
+        if (inside(x + dx, z + dy) && L[z + dy][x + dx] < lvl) return null;
         sig += isWater(x + dx, z + dy, lvl) ? 'w' : 'l';
       }
       return sig.includes('w') ? sig : null;
@@ -1324,16 +1385,26 @@ setTool('.');
         const t = T[z][x], level = L[z][x], slope = SL[z][x];
         const out = [];
         const wsig = waterSig(x, z);
-        if (wsig) {
+        const pondLiquid = wsig ? nameOf(nearestPaint(x, z, '~')) : null;
+        if (wsig && PONDS[pondLiquid] && t === '~') {
+          const liquid = nearestPaint(x, z, '~'), landPath = texPath(nearestPaint(x, z, '.'));
+          for (const tr of pondTris(wsig, 16 * x, 16 * (N - z - 1))) {
+            const path = tr.m === 'water' ? texPath(liquid) : tr.m === 'floor' ? landPath : PONDS[pondLiquid][tr.m];
+            out.push({ path, p: tr.p.map(p => [p[0], p[1], p[2] + level * STOREY]), uv: tr.uv, c: tr.c, w: tr.w });
+          }
+        } else if (wsig && !PONDS[pondLiquid]) {
           const liquid = nearestPaint(x, z, '~'), lname = nameOf(liquid);
           const kit = WATER_KIT.kits[lname] ? lname : 'sea';
+          const landPath = texPath(nearestPaint(x, z, '.'));
+          const bankRim = BANK_RIM_FLOORS[landPath] || BANK_RIM_WALLS[wallStyle()] || null;
           for (const tr of waterPiece(wsig, kit)) {
-            let path, world = false;
-            if (tr.m === 'floor') { path = texPath(nearestPaint(x, z, '.')); world = true; }
+            let path, world = false, uv = tr.uv;
+            if (tr.m === 'floor') { path = landPath; world = true; }
             else if (tr.m === 'water') { path = texPath(liquid); world = true; }
+            else if (tr.m === 'seaside3' && bankRim && HTEX[bankRim]) { path = bankRim; uv = bankUvs(tr.p, 16 * x, 16 * (N - z - 1)); }
             else { path = 'floors/' + tr.m; world = tr.m === 'puddle_b'; }
             const shade = (tr.m === 'water' || tr.m === 'puddle_b' || tr.m === 'lakep') ? 1 : 0.81;
-            out.push({ path, p: tr.p.map(p => [p[0], p[1], p[2] + level * STOREY]), uv: tr.uv, c: tr.c.map(c => c.map(v => v * shade)), w: world });
+            out.push({ path, p: tr.p.map(p => [p[0], p[1], p[2] + level * STOREY]), uv, c: tr.c.map(c => c.map(v => v * shade)), w: world });
           }
         } else if (!(!slope && (t === '#' || t === 'X') && !Pn[z][x])) {
           const [sig, o] = code(x, z);
@@ -1345,7 +1416,14 @@ setTool('.');
             let path, cols = tr.c, world = false;
             let uv = tr.uv;
             if (BASE_FLOORS.includes(tr.m) && Math.max(...zs) < 1 && edge && edge.fill) { path = texPath(edge.fill); world = true; }
-            else if (BASE_FLOORS.includes(tr.m) && Math.max(...zs) < 1 && edge) { path = edge.sheet; uv = tr.p.map(p => edgeUV(edge.corners, p[0], p[1])); }
+            else if (BASE_FLOORS.includes(tr.m) && Math.max(...zs) < 1 && edge) {
+              path = edge.sheet; uv = tr.p.map(p => edgeUV(edge.corners, p[0], p[1]));
+              if (edge.overlay) {
+                out.push({ path: texPath(paintAt(x, z, o)), p: tr.p.map(p => [p[0], p[1], p[2] + o * STOREY]), uv: tr.uv, c: cols, w: true });
+                out.push({ path, p: tr.p.map(p => [p[0], p[1], p[2] + o * STOREY + 0.4]), uv, c: cols, w: false });
+                continue;
+              }
+            }
             else if (BASE_FLOORS.includes(tr.m) && Math.max(...zs) < 1) { path = texPath(paintAt(x, z, o)); world = true; }
             else if (flat && (TOP_FLOORS.includes(tr.m) || BASE_FLOORS.includes(tr.m)) && topPaint && Math.abs(o * STOREY + zs[0] - level * STOREY) < 0.5) {
               path = texPath(topPaint); world = true; cols = [[0.81, 0.81, 0.81], [0.81, 0.81, 0.81], [0.81, 0.81, 0.81]];
@@ -1382,6 +1460,80 @@ setTool('.');
         tiles[zz][xx] = out;
       }
     }
+    const RIM_FLOORS = {};
+    const RIM_WIDTHS = {};
+    const RIM_WALLS = {};
+    const PATCH_EDGES = { seafoam_snow: 'decals/seafoam_snow_edge' };
+    const PATCH_CORNERS = { seafoam_snow: 'decals/seafoam_snow_corner' };
+    const PATCH_INNER = { seafoam_snow: 'decals/seafoam_snow_inner' };
+    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
+      if (T[z][x] !== '.' || SL[z][x] || stampedCells.has(x + ',' + z) || !tiles[z][x].length) continue;
+      let rim = null;
+      for (const tr of tiles[z][x]) {
+        const zs = tr.p.map(q => q[2]);
+        if (Math.max(...zs) - Math.min(...zs) > 0.01) continue;
+        if (RIM_FLOORS[tr.path]) { rim = RIM_FLOORS[tr.path]; break; }
+        if (tr.path === walls + 'dun_floor' && RIM_WALLS[wallStyle()]) { rim = RIM_WALLS[wallStyle()]; break; }
+      }
+      const fz = Math.min(...tiles[z][x].flatMap(tr => tr.p.map(q => q[2]))) + 0.4;
+      const own = nameOf(Pn[z][x]);
+      const col = tiles[z][x][0].c[0], gx = 16 * x, gy = 16 * (N - z - 1);
+      const sides = {}, patchOf = {};
+      for (const [dx, dz, side] of [[-1, 0, 'W'], [1, 0, 'E'], [0, -1, 'N'], [0, 1, 'S']]) {
+        const nx = x + dx, nz = z + dz, ins = inside(nx, nz);
+        if (rim && HTEX[rim] && !(ins && (T[nz][nx] === 'X' || (T[nz][nx] !== '#' && !(L[nz][nx] > L[z][x]))))) sides[side] = rim;
+        else if (ins && T[nz][nx] === '.' && L[nz][nx] === L[z][x] && !SL[nz][nx] && PATCH_EDGES[nameOf(Pn[nz][nx])] && own !== nameOf(Pn[nz][nx])) {
+          sides[side] = PATCH_EDGES[nameOf(Pn[nz][nx])];
+          patchOf[side] = nameOf(Pn[nz][nx]);
+        }
+      }
+      const inner = [['W', 'S'], ['W', 'N'], ['E', 'S'], ['E', 'N']].filter(([a, b]) => patchOf[a] && patchOf[b] === patchOf[a] && PATCH_INNER[patchOf[a]] && HTEX[PATCH_INNER[patchOf[a]]]);
+      const cut = (s, t) => inner.some(pr => pr.includes(s) && pr.includes(t));
+      for (const [side, tex] of Object.entries(sides)) {
+        if (!HTEX[tex]) continue;
+        const W = RIM_WIDTHS[tex] || 8;
+        let quad;
+        if (side === 'W' || side === 'E') {
+          const lo = cut(side, 'S') ? W : 0, hi = cut(side, 'N') ? 16 - W : 16;
+          const [x0, x1] = side === 'W' ? [0, W] : [16 - W, 16];
+          quad = [[x0, lo], [x1, lo], [x1, hi], [x0, hi]];
+        } else {
+          const lo = cut(side, 'W') ? W : 0, hi = cut(side, 'E') ? 16 - W : 16;
+          const [y0, y1] = side === 'N' ? [16 - W, 16] : [0, W];
+          quad = [[lo, y0], [hi, y0], [hi, y1], [lo, y1]];
+        }
+        const uvOf = ([px, py]) => side === 'W' ? [px / W, (gy + py) / 32] : side === 'E' ? [(16 - px) / W, (gy + py) / 32]
+          : side === 'N' ? [(16 - py) / W, (gx + px) / 32] : [py / W, (gx + px) / 32];
+        for (const [a, b, d] of [[0, 1, 2], [0, 2, 3]]) {
+          const pts = [quad[a], quad[b], quad[d]];
+          tiles[z][x].push({ path: tex, p: pts.map(q => [q[0], q[1], fz]), uv: pts.map(uvOf), c: [col, col, col], w: false });
+        }
+      }
+      for (const [a, b] of inner) {
+        const cx = a === 'W' ? 0 : 16, cy = b === 'S' ? 0 : 16;
+        const xs = a === 'W' ? [0, 8] : [8, 16], ys = b === 'S' ? [0, 8] : [8, 16];
+        const quad = [[xs[0], ys[0]], [xs[1], ys[0]], [xs[1], ys[1]], [xs[0], ys[1]]];
+        const iuv = ([px, py]) => [Math.abs(px - cx) / 8, 1 - Math.abs(py - cy) / 8];
+        for (const [i0, i1, i2] of [[0, 1, 2], [0, 2, 3]]) {
+          const pts = [quad[i0], quad[i1], quad[i2]];
+          tiles[z][x].push({ path: PATCH_INNER[patchOf[a]], p: pts.map(q => [q[0], q[1], fz]), uv: pts.map(iuv), c: [col, col, col], w: false });
+        }
+      }
+      for (const [dx, dz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+        const nx = x + dx, nz = z + dz;
+        if (!inside(nx, nz) || T[nz][nx] !== '.' || L[nz][nx] !== L[z][x] || SL[nz][nx]) continue;
+        const patch = nameOf(Pn[nz][nx]);
+        if (!PATCH_CORNERS[patch] || own === patch || !HTEX[PATCH_CORNERS[patch]]) continue;
+        if ((inside(nx, z) && nameOf(Pn[z][nx]) === patch) || (inside(x, nz) && nameOf(Pn[nz][x]) === patch)) continue;
+        const xs = dx > 0 ? [8, 16] : [0, 8], ys = dz > 0 ? [0, 8] : [8, 16];
+        const quad = [[xs[0], ys[0]], [xs[1], ys[0]], [xs[1], ys[1]], [xs[0], ys[1]]];
+        const cuv = ([px, py]) => [(dx > 0 ? 16 - px : px) / 8, 1 - (dz > 0 ? py : 16 - py) / 8];
+        for (const [a, b, d] of [[0, 1, 2], [0, 2, 3]]) {
+          const pts = [quad[a], quad[b], quad[d]];
+          tiles[z][x].push({ path: PATCH_CORNERS[patch], p: pts.map(q => [q[0], q[1], fz]), uv: pts.map(cuv), c: [col, col, col], w: false });
+        }
+      }
+    }
     const groups = {}, half = N * 8, tint = lightingTint(), bright = [0, 1, 2].map(k => brightness() * tint[k]);
     for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
       const x0 = -half + 16 * x, y0 = half - 16 * (z + 1), gx0 = 16 * x, gy0 = 16 * (N - z - 1);
@@ -1392,7 +1544,8 @@ setTool('.');
         for (let k = 0; k < 3; k++) {
           const p = tr.p[k];
           const uv = tr.w ? [(gx0 + p[0]) / sz[0], (gy0 + p[1]) / sz[1]] : tr.uv[k];
-          push(g, [x0 + p[0], y0 + p[1], p[2]], uv, tr.c[k].map((v, j) => (tr.path === 'floors/magma' ? 1 : v) * bright[j]));
+          const wallShade = tr.path.includes('/dun_wall') ? ((WALLS[wallStyle()] || {}).shade ?? 1) : 1;
+          push(g, [x0 + p[0], y0 + p[1], p[2]], uv, tr.c[k].map((v, j) => (tr.path === 'floors/magma' ? 1 : 1 - (1 - v) * wallShade) * bright[j]));
         }
       }
     }

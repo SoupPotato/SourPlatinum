@@ -5,5 +5,6 @@
   "055": {"label": "Turnback Cave", "lighting": "lighting_set_001"},
   "056": {"label": "Stark Mountain", "lighting": "lighting_set_001"},
   "064": {"label": "Snowpoint Temple", "lighting": "lighting_set_001"},
-  "070": {"label": "Victory Road", "lighting": "lighting_set_001"}
+  "070": {"label": "Victory Road", "lighting": "lighting_set_001"},
+  "hgsf_ice": {"label": "Seafoam Islands ice (HGSS)", "lighting": "lighting_set_001", "shade": 0.35}
 }

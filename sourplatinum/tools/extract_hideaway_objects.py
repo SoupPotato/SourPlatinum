@@ -72,6 +72,10 @@ def load_prop(apicula, entry):
 
 
 def load_map(apicula, entry):
+    if 'model' in entry:
+        stem = os.path.splitext(os.path.basename(entry['model']))[0]
+        g = convert(apicula, os.path.join(ROOT, entry['model']), os.path.join(ROOT, entry['texture_file']), os.path.join(WORK, stem))
+        return (B.read_glb(g), g) if g else (None, None)
     data = open(os.path.join(ROOT, 'res', 'field', 'maps', 'data', 'map_data_%03d.bin' % entry['map']), 'rb').read()
     ps, bs, ms, hs = struct.unpack_from('<4I', data, 0)
     os.makedirs(WORK, exist_ok=True)
@@ -131,9 +135,37 @@ def nearby(tris, radius):
     return list(groups.values())
 
 
+def clip_length(tris, length):
+    xs = [p[0] for t in tris for p in t[1]]
+    ys = [p[1] for t in tris for p in t[1]]
+    axis = 0 if max(xs) - min(xs) >= max(ys) - min(ys) else 1
+    cut = min(xs if axis == 0 else ys) + length
+    out = []
+    for m, cos, uvs, cols, n, lo, hi in tris:
+        poly = [(cos[i], uvs[i], cols[i]) for i in range(3)]
+        keep, _ = B.split_poly(poly, axis, cut)
+        if not keep:
+            continue
+        for k in range(1, len(keep) - 1):
+            tri = [keep[0], keep[k], keep[k + 1]]
+            c = [v[0] for v in tri]
+            out.append((m, c, [v[1] for v in tri], [v[2] for v in tri], n,
+                        tuple(min(p[j] for p in c) for j in range(3)), tuple(max(p[j] for p in c) for j in range(3))))
+    return out
+
+
 def pick_cluster(entry, tris):
     wanted = set(entry['materials'])
     main = [t for t in tris if base_name(t[0]) in wanted]
+    if 'u_range' in entry:
+        lo_u, hi_u = entry['u_range']
+        main = [t for t in main if lo_u <= min(uv[0] for uv in t[2]) % 1 <= hi_u]
+    if entry.get('connected'):
+        comps = components(main)
+        if entry.get('facing') == 'south':
+            comps = [c for c in comps if c[0][4][1] < -0.5]
+        comp = max(comps, key=lambda c: max(p[0] for t in c for p in t[1]) - min(p[0] for t in c for p in t[1])) if comps else []
+        return clip_length(comp, entry['clip']) if comp and entry.get('clip') else comp
     comps = nearby(main, entry.get('radius', 12.0))
     if not comps:
         return []
@@ -154,6 +186,11 @@ def pick_cluster(entry, tris):
             if lo[0] - 4 <= cx <= hi[0] + 4 and lo[1] - 4 <= cy <= hi[1] + 4:
                 extra.append(t)
     return comp + extra
+
+
+def edited(tex, raw):
+    p = os.path.join(OUT, 'tex_edits', tex + '.png')
+    return open(p, 'rb').read() if os.path.exists(p) else raw
 
 
 def render_icon(groups, textures, path):
@@ -252,7 +289,7 @@ def make_tile_sprite(apicula, entry, tex_owner):
         k += 1
     if tex not in tex_owner:
         tex_owner[tex] = raw
-        open(os.path.join(TEX_OUT, tex + '.png'), 'wb').write(raw)
+        open(os.path.join(TEX_OUT, tex + '.png'), 'wb').write(edited(tex, raw))
     hx, dy, dz = pw / 2.0, ph * 0.3535, ph * 0.7071
     pos = [(-hx, -dy, 0.5), (hx, -dy, 0.5), (hx, dy, 0.5 + dz), (-hx, -dy, 0.5), (hx, dy, 0.5 + dz), (-hx, dy, 0.5 + dz)]
     uv = [(0, 0), (1, 0), (1, 1), (0, 0), (1, 1), (0, 1)]
@@ -320,12 +357,16 @@ def main():
                     k += 1
                 if tex not in tex_owner:
                     tex_owner[tex] = raw
-                    open(os.path.join(TEX_OUT, tex + '.png'), 'wb').write(raw)
+                    open(os.path.join(TEX_OUT, tex + '.png'), 'wb').write(edited(tex, raw))
                 textures[tex] = os.path.join('tex', tex + '.png')
             g2 = groups.setdefault(tex or '', {'tex': tex or '', 'pos': [], 'uv': [], 'col': []})
             for p, uv, c in zip(cos, uvs, cols):
-                z = (p[2] - oz) * scale
-                g2['pos'] += [round((p[0] - ox) * scale, 3), round((p[1] - oy) * scale, 3), round(max(z, 0.5) if z < 0.5 else z + lift, 3)]
+                if entry.get('hang'):
+                    z = (p[2] - max(zs)) * scale
+                else:
+                    z = (p[2] - oz) * scale
+                    z = max(z, 0.5) if z < 0.5 else z + lift
+                g2['pos'] += [round((p[0] - ox) * scale, 3), round((p[1] - oy) * scale, 3), round(z, 3)]
                 g2['uv'] += [round(uv[0], 4), round(uv[1], 4)]
                 g2['col'] += [round(v, 3) for v in c]
         allx = [v for g2 in groups.values() for v in g2['pos'][0::3]]

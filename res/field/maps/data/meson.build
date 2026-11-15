@@ -760,7 +760,9 @@ map_data_files = copy_gen.process(files(
     'map_data_758.bin',
     'map_data_759.bin',
     'map_data_760.bin',
-    'map_data_761.bin'
+    'map_data_761.bin',
+    'map_data_762.bin',
+    'map_data_763.bin'
 ))
 
 map_data_narc = custom_target('land_data.narc',

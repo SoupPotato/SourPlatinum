@@ -47,6 +47,7 @@ def untransform(tris, m):
         out.append(dict(t, p=pts, uv=uv, c=col))
     return out
 EDGE_OF = {f: v['edge'] for f, v in EDGES['families'].items()}
+OVERLAY_EDGES = {v['edge'] for v in EDGES['families'].values() if v.get('overlay')}
 EDGE_NEIGHBOURS = [tuple(n) for n in EDGES['neighbours']]
 
 
@@ -76,6 +77,18 @@ GLOWING = ('magma',)
 WATER_SURFACE = 8.0
 WALL_TEXTURES = ['dun_wall_n', 'dun_wall_s', 'dun_wall_e', 'dun_wall_w', 'dun_wall_c', 'dun_floor', 'dun_floor2']
 DOOR_TEXTURES = ['dun_dhole', 'dun_ent2']
+RIM_FLOORS = {}
+RIM_WIDTHS = {}
+PATCH_EDGES = {'seafoam_snow': 'seafoam_snow_edge'}
+PATCH_CORNERS = {'seafoam_snow': 'seafoam_snow_corner'}
+PATCH_INNER = {'seafoam_snow': 'seafoam_snow_inner'}
+PONDS = {'seafoam_water': {'pond_bank': 'seafoam_pond_bank', 'pond_band': 'seafoam_pond_band'}}
+RIM_WALLS = {}
+RIM_BANKS = {}
+BANK_MATERIALS = ('seaside3',)
+RIM_WIDTH = 8.0
+RIM_LENGTH = 32.0
+RIM_LIFT = 0.4
 BASE_FLOORS = ('dun_floor', 'dun_floor3', 'dun_floor4')
 TOP_FLOORS = ('dun_floor2', 'black')
 FRONT_TO_DOOR = {(0, 1): 'N', (0, -1): 'S', (1, 0): 'W', (-1, 0): 'E'}
@@ -169,6 +182,94 @@ def stretch(tris, axis, n):
 MODEL_LIMIT = 0xF000
 
 
+def bank_uvs(pts, gx, gy):
+    cx = sum(p[0] for p in pts) / len(pts)
+    cy = sum(p[1] for p in pts) / len(pts)
+    side = min((cx, 'W'), (B.T - cx, 'E'), (cy, 'S'), (B.T - cy, 'N'))[1]
+    out = []
+    for p in pts:
+        if side == 'W':
+            out.append([p[0] / RIM_WIDTH, (gy + p[1]) / RIM_LENGTH])
+        elif side == 'E':
+            out.append([(B.T - p[0]) / RIM_WIDTH, (gy + p[1]) / RIM_LENGTH])
+        elif side == 'S':
+            out.append([p[1] / RIM_WIDTH, (gx + p[0]) / RIM_LENGTH])
+        else:
+            out.append([(B.T - p[1]) / RIM_WIDTH, (gx + p[0]) / RIM_LENGTH])
+    return out
+
+
+POND_BANK = [(0.0, 0.0, 0.98), (2.0, -0.3, 0.793), (3.2, -2.6, 0.652), (3.7, -6.3, 0.242), (5.0, -7.6, 0.023)]
+POND_BAND = [(5.0, -7.7, 0.41), (8.0, -7.7, 0.062)]
+POND_CHAMFER = 4.0
+
+
+def pond_tris(sig, gx, gy):
+    T = B.T
+    wet = lambda dx, dy: sig[(dy + 1) * 3 + dx + 1] == 'w'
+    land = {'W': not wet(-1, 0), 'E': not wet(1, 0), 'N': not wet(0, -1), 'S': not wet(0, 1)}
+    out = []
+
+    def quad(m, pts, uvs, world=False):
+        for a, b, c in ((0, 1, 2), (0, 2, 3)):
+            if len({tuple(pts[a]), tuple(pts[b]), tuple(pts[c])}) < 3:
+                continue
+            area = (pts[b][0] - pts[a][0]) * (pts[c][1] - pts[a][1]) - (pts[c][0] - pts[a][0]) * (pts[b][1] - pts[a][1])
+            if abs(area) < 1e-6:
+                continue
+            if area < 0:
+                b, c = c, b
+            out.append({'m': m, 'p': [list(pts[a]), list(pts[b]), list(pts[c])], 'uv': [list(uvs[a]), list(uvs[b]), list(uvs[c])],
+                         'c': [[1.0, 1.0, 1.0]] * 3, 'w': world})
+
+    out_pts = [[0, 0, -WATER_SURFACE], [T, 0, -WATER_SURFACE], [T, T, -WATER_SURFACE], [0, T, -WATER_SURFACE]]
+    quad('water', out_pts, [[0, 0]] * 4, True)
+    chamfer = lambda d: max(0.0, min(POND_CHAMFER, 8.0 - d))
+    frame = {'W': lambda d, s: (d, s), 'E': lambda d, s: (T - d, s), 'S': lambda d, s: (s, d), 'N': lambda d, s: (s, T - d)}
+    ends = {'W': ('S', 'N'), 'E': ('S', 'N'), 'S': ('W', 'E'), 'N': ('W', 'E')}
+    along = {'W': gy, 'E': gy, 'S': gx, 'N': gx}
+
+    def strip(side, prof, mat):
+        lo_side, hi_side = ends[side]
+        segs = []
+        for d, z, v in prof:
+            lo = d + chamfer(d) if land[lo_side] else 0.0
+            hi = T - d - chamfer(d) if land[hi_side] else T
+            segs.append((d, z, v, lo, hi))
+        for (d0, z0, v0, l0, h0), (d1, z1, v1, l1, h1) in zip(segs, segs[1:]):
+            pts = [frame[side](d0, l0) + (z0,), frame[side](d0, h0) + (z0,), frame[side](d1, h1) + (z1,), frame[side](d1, l1) + (z1,)]
+            uvs = [((along[side] + l0) / T, v0), ((along[side] + h0) / T, v0), ((along[side] + h1) / T, v1), ((along[side] + l1) / T, v1)]
+            quad(mat, pts, uvs)
+
+    def corner(cx, cy, sx, sy, prof, mat, chamfered):
+        pts_of = lambda d: ((cx + sx * d, cy + sy * (d + chamfer(d))), (cx + sx * (d + chamfer(d)), cy + sy * d)) if chamfered \
+            else ((cx, cy + sy * d), (cx + sx * d, cy))
+        for (d0, z0, v0), (d1, z1, v1) in zip(prof, prof[1:]):
+            (a0, b0), (a1, b1) = pts_of(d0), pts_of(d1)
+            n0 = math.hypot(b0[0] - a0[0], b0[1] - a0[1]) / T
+            n1 = math.hypot(b1[0] - a1[0], b1[1] - a1[1]) / T
+            quad(mat, [a0 + (z0,), b0 + (z0,), b1 + (z1,), a1 + (z1,)], [(0, v0), (n0, v0), (n1, v1), (0, v1)])
+
+    for side in ('W', 'E', 'S', 'N'):
+        if land[side]:
+            strip(side, POND_BANK, 'pond_bank')
+            strip(side, POND_BAND, 'pond_band')
+    for (h, v), (cx, cy, sx, sy), (dx, dy) in ((('W', 'S'), (0, 0, 1, 1), (-1, 1)), (('W', 'N'), (0, T, 1, -1), (-1, -1)),
+                                              (('E', 'S'), (T, 0, -1, 1), (1, 1)), (('E', 'N'), (T, T, -1, -1), (1, -1))):
+        if land[h] and land[v]:
+            corner(cx, cy, sx, sy, POND_BANK, 'pond_bank', True)
+            corner(cx, cy, sx, sy, POND_BAND, 'pond_band', True)
+            k = chamfer(0.0)
+            tri = [(cx, cy, 0.0), (cx, cy + sy * k, 0.0), (cx + sx * k, cy, 0.0)]
+            if sx * sy > 0:
+                tri = [tri[0], tri[2], tri[1]]
+            out.append({'m': 'floor', 'p': [list(p) for p in tri], 'uv': [[0, 0]] * 3, 'c': [[1.0, 1.0, 1.0]] * 3, 'w': True})
+        elif not land[h] and not land[v] and not wet(dx, dy):
+            corner(cx, cy, sx, sy, POND_BANK, 'pond_bank', False)
+            corner(cx, cy, sx, sy, POND_BAND, 'pond_band', False)
+    return out
+
+
 def plain_floor(tris):
     if len(tris) != 2 or not all(t['w'] for t in tris) or tris[0]['m'] != tris[1]['m']:
         return None
@@ -257,6 +358,8 @@ class Hideaway:
             raise ValueError('hideaway must be 32x32 or 64x64 tiles')
         self.objects = data.get('objects', [])
         self.walls = data.get('walls') or self.biome['walls']
+        wall_info = json.load(open(os.path.join(B.ASSETS, 'hideaway_walls.json'))).get(self.walls, {})
+        self.wall_shade = float(wall_info.get('shade', 1.0))
         self.brightness = float(data.get('brightness', 1.0))
         tint = lighting_tint(data.get('lighting'))
         self.mult = tuple(self.brightness * t for t in tint)
@@ -375,7 +478,7 @@ class Hideaway:
         sig = ''
         for dy in (-1, 0, 1):
             for dx in (-1, 0, 1):
-                if self.inside(c + dx, r + dy) and self.L[r + dy][c + dx] != level:
+                if self.inside(c + dx, r + dy) and self.L[r + dy][c + dx] < level:
                     return None
                 sig += 'w' if self.is_water(c + dx, r + dy, level) else 'l'
         return sig if 'w' in sig else None
@@ -411,19 +514,34 @@ class Hideaway:
                         return self.paint[r + dy][c + dx]
         return self.biome['liquid' if kind == '~' else 'floor']
 
+    def resolve_pond(self, c, r, sig):
+        liquid = self.nearest_paint(c, r, '~')
+        land = self.nearest_paint(c, r, '.')
+        out = []
+        for t in pond_tris(sig, c * B.T, (self.h - r - 1) * B.T):
+            mat = {'water': liquid, 'floor': land}.get(t['m']) or PONDS[liquid][t['m']]
+            out.append(dict(t, m=mat, p=[[p[0], p[1], p[2] + self.L[r][c] * STOREY] for p in t['p']]))
+        return out
+
     def resolve_water(self, c, r, sig):
         out = []
         liquid = self.nearest_paint(c, r, '~')
         kit = liquid if liquid in WATER_KIT['kits'] else 'sea'
+        land = self.nearest_paint(c, r, '.')
+        rim = RIM_FLOORS.get(land) or RIM_WALLS.get(self.walls)
+        if rim not in RIM_BANKS:
+            rim = RIM_WALLS.get(self.walls)
         for t in self.water_piece(sig, kit):
             mat, world = t['m'], False
+            uv = t['uv']
             if mat == 'floor':
-                mat, world = self.nearest_paint(c, r, '.'), True
+                mat, world = land, True
             elif mat == 'water':
                 mat, world = liquid, True
             elif mat in ('puddle_b',):
                 world = True
-            uv = t['uv']
+            elif mat in BANK_MATERIALS and rim:
+                mat, uv = RIM_BANKS[rim], bank_uvs(t['p'], c * B.T, (self.h - r - 1) * B.T)
             shade = 1.0 if t['m'] in ('water', 'puddle_b', 'lakep') else WATER_SHADE
             cols = [[v * shade for v in col] for col in t['c']]
             out.append({'m': mat, 'p': [[p[0], p[1], p[2] + self.L[r][c] * STOREY] for p in t['p']], 'uv': uv, 'c': cols, 'w': world})
@@ -452,6 +570,10 @@ class Hideaway:
     def resolve(self, c, r):
         level, slope = self.L[r][c], self.slope[r][c]
         wsig = self.water_sig(c, r)
+        if wsig and self.nearest_paint(c, r, '~') in PONDS:
+            if self.grid[r][c] == '~':
+                return self.resolve_pond(c, r, wsig)
+            wsig = None
         if wsig:
             return self.resolve_water(c, r, wsig)
         if not slope and self.grid[r][c] in '#X' and not self.paint[r][c]:
@@ -466,10 +588,14 @@ class Hideaway:
             flat = max(zs) - min(zs) < 0.01
             world_uv = False
             uv = t['uv']
+            lift = 0.0
             if mat in BASE_FLOORS and max(zs) < 1.0 and edge and edge[0] == 'fill':
                 mat = edge[1]
                 world_uv = True
             elif mat in BASE_FLOORS and max(zs) < 1.0 and edge:
+                if edge[0] in OVERLAY_EDGES:
+                    out.append({'m': self.paint_at(c, r, o), 'p': [[p[0], p[1], p[2] + o * STOREY] for p in t['p']], 'uv': uv, 'c': cols, 'w': True})
+                    lift = RIM_LIFT
                 mat = edge[0]
                 uv = [bilinear(edge[1], p[0], p[1]) for p in t['p']]
             elif mat in BASE_FLOORS and max(zs) < 1.0:
@@ -486,7 +612,7 @@ class Hideaway:
                 cols = [[0.0, 0.0, 0.0]] * 3
             if mat == ROCK_TOP:
                 mat = 'dun_floor2'
-            out.append({'m': mat, 'p': [[p[0], p[1], p[2] + o * STOREY] for p in t['p']], 'uv': uv, 'c': cols, 'w': world_uv})
+            out.append({'m': mat, 'p': [[p[0], p[1], p[2] + o * STOREY + lift] for p in t['p']], 'uv': uv, 'c': cols, 'w': world_uv})
         return out
 
     def tile_pieces(self):
@@ -531,7 +657,95 @@ class Hideaway:
                     tiles[pos] = tris
                     self.stamped.add(pos)
                 self.exits.append({'tile': [c, r], 'facing': name, 'arrive': [c + fx, r + fy], 'step_back': STEP_BACK[name], 'level': base})
+        self.add_rims(tiles)
         return tiles
+
+    def rim_texture(self, tris):
+        for t in tris:
+            if max(p[2] for p in t['p']) - min(p[2] for p in t['p']) > 0.01:
+                continue
+            if t['m'] in RIM_FLOORS:
+                return RIM_FLOORS[t['m']]
+            if t['m'] == 'dun_floor' and self.walls in RIM_WALLS:
+                return RIM_WALLS[self.walls]
+        return None
+
+    def add_rims(self, tiles):
+        for (c, r), tris in tiles.items():
+            if (c, r) in self.stamped or self.grid[r][c] != '.' or self.slope[r][c] or not tris:
+                continue
+            wall_tex = self.rim_texture(tris)
+            own = self.paint[r][c]
+            level = self.L[r][c]
+            z = min(p[2] for t in tris for p in t['p']) + RIM_LIFT
+            col = tris[0]['c'][0]
+            gx, gy = c * B.T, (self.h - r - 1) * B.T
+            sides = {}
+            patch_of = {}
+            for side, (dx, dy) in (('W', (-1, 0)), ('E', (1, 0)), ('N', (0, -1)), ('S', (0, 1))):
+                nc, nr = c + dx, r + dy
+                inside = self.inside(nc, nr)
+                if wall_tex and not (inside and self.grid[nr][nc] != '#' and not self.L[nr][nc] > level) \
+                        and not (inside and self.grid[nr][nc] == 'X'):
+                    sides[side] = wall_tex
+                elif inside and self.grid[nr][nc] == '.' and self.L[nr][nc] == level and not self.slope[nr][nc] \
+                        and self.paint[nr][nc] in PATCH_EDGES and own != self.paint[nr][nc]:
+                    sides[side] = PATCH_EDGES[self.paint[nr][nc]]
+                    patch_of[side] = self.paint[nr][nc]
+            T_ = B.T
+            inner = [(a, b) for a, b in (('W', 'S'), ('W', 'N'), ('E', 'S'), ('E', 'N'))
+                     if a in patch_of and patch_of.get(b) == patch_of[a] and patch_of[a] in PATCH_INNER]
+            cut = lambda s, t: any(s in pair and t in pair for pair in inner)
+            for side, tex in sides.items():
+                W = RIM_WIDTHS.get(tex, RIM_WIDTH)
+                if side in ('W', 'E'):
+                    lo, hi = (W if cut(side, 'S') else 0), (T_ - W if cut(side, 'N') else T_)
+                    x0, x1 = (0, W) if side == 'W' else (T_ - W, T_)
+                    quad = [(x0, lo), (x1, lo), (x1, hi), (x0, hi)]
+                else:
+                    lo, hi = (W if cut(side, 'W') else 0), (T_ - W if cut(side, 'E') else T_)
+                    y0, y1 = (T_ - W, T_) if side == 'N' else (0, W)
+                    quad = [(lo, y0), (hi, y0), (hi, y1), (lo, y1)]
+                if side == 'W':
+                    uv = lambda x, y: (x / W, (gy + y) / RIM_LENGTH)
+                elif side == 'E':
+                    uv = lambda x, y: ((T_ - x) / W, (gy + y) / RIM_LENGTH)
+                elif side == 'N':
+                    uv = lambda x, y: ((T_ - y) / W, (gx + x) / RIM_LENGTH)
+                else:
+                    uv = lambda x, y: (y / W, (gx + x) / RIM_LENGTH)
+                for a, b, d in ((0, 1, 2), (0, 2, 3)):
+                    pts = [quad[a], quad[b], quad[d]]
+                    tris.append({'m': tex, 'p': [[x, y, z] for x, y in pts], 'uv': [list(uv(x, y)) for x, y in pts],
+                                 'c': [list(col)] * 3, 'w': False})
+            for a, b in inner:
+                cx = 0.0 if a == 'W' else T_
+                cy = 0.0 if b == 'S' else T_
+                xs = (0.0, 8.0) if a == 'W' else (T_ - 8.0, T_)
+                ys = (0.0, 8.0) if b == 'S' else (T_ - 8.0, T_)
+                quad = [(xs[0], ys[0]), (xs[1], ys[0]), (xs[1], ys[1]), (xs[0], ys[1])]
+                iuv = lambda x, y, cx=cx, cy=cy: (abs(x - cx) / 8.0, 1.0 - abs(y - cy) / 8.0)
+                for i0, i1, i2 in ((0, 1, 2), (0, 2, 3)):
+                    pts = [quad[i0], quad[i1], quad[i2]]
+                    tris.append({'m': PATCH_INNER[patch_of[a]], 'p': [[x, y, z] for x, y in pts], 'uv': [list(iuv(x, y)) for x, y in pts],
+                                 'c': [list(col)] * 3, 'w': False})
+            for dx, dy in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
+                nc, nr = c + dx, r + dy
+                if not self.inside(nc, nr) or self.grid[nr][nc] != '.' or self.L[nr][nc] != level or self.slope[nr][nc]:
+                    continue
+                patch = self.paint[nr][nc]
+                if patch not in PATCH_CORNERS or own == patch:
+                    continue
+                if any(self.inside(a, b) and self.paint[b][a] == patch for a, b in ((nc, r), (c, nr))):
+                    continue
+                xs = (8.0, 16.0) if dx > 0 else (0.0, 8.0)
+                ys = (0.0, 8.0) if dy > 0 else (8.0, 16.0)
+                quad = [(xs[0], ys[0]), (xs[1], ys[0]), (xs[1], ys[1]), (xs[0], ys[1])]
+                cuv = lambda x, y, dx=dx, dy=dy: (((16 - x) if dx > 0 else x) / 8.0, 1.0 - (y if dy > 0 else (16 - y)) / 8.0)
+                for a, b, d in ((0, 1, 2), (0, 2, 3)):
+                    pts = [quad[a], quad[b], quad[d]]
+                    tris.append({'m': PATCH_CORNERS[patch], 'p': [[x, y, z] for x, y in pts], 'uv': [list(cuv(x, y)) for x, y in pts],
+                                 'c': [list(col)] * 3, 'w': False})
 
     def material_paths(self, used):
         walls = os.path.join(TEX_DIR, 'walls_' + self.walls)
@@ -543,6 +757,8 @@ class Hideaway:
                 paths[n] = os.path.join(B.ASSETS, n + '.png')
             elif os.path.exists(os.path.join(TEX_DIR, 'floors', n + '.png')):
                 paths[n] = os.path.join(TEX_DIR, 'floors', n + '.png')
+            elif os.path.exists(os.path.join(TEX_DIR, 'decals', n + '.png')):
+                paths[n] = os.path.join(TEX_DIR, 'decals', n + '.png')
             else:
                 paths[n] = os.path.join(OBJ_DIR, 'tex', n + '.png')
         return paths
@@ -622,6 +838,8 @@ class Hideaway:
                 su = math.floor(min(u[0] for u in uvs))
                 sv = math.floor(min(u[1] for u in uvs))
                 cols = [[1.0, 1.0, 1.0]] * len(t['c']) if mat in GLOWING else t['c']
+                if mat.startswith('dun_wall') and self.wall_shade != 1.0:
+                    cols = [[1.0 - (1.0 - v) * self.wall_shade for v in c] for c in cols]
                 holder.faces.append((mat, pts, [(u[0] - su, u[1] - sv) for u in uvs], [tuple(c[k] * self.mult[k] for k in range(3)) for c in cols]))
         for my in range(self.h // 32):
             for mx in range(self.w // 32):

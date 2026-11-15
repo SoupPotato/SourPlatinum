@@ -376,7 +376,7 @@
         "doors": {}
       },
       "10,10": {
-        "room": "Volcanic_Cave",
+        "room": "Volcanic_Cave_bottomright",
         "doors": {}
       }
     }

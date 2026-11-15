@@ -835,7 +835,7 @@
     ]
    }
   },
-  "Volcanic_Cave": {
+  "Volcanic_Cave_bottomright": {
    "biome": "volcanic",
    "matrix": "map_matrix_294",
    "area_data": "area_data_080",
@@ -1003,6 +1003,331 @@
      }
     ]
    }
+  },
+  "Volcanic_Cave_topleft": {
+   "biome": "volcanic",
+   "matrix": "map_matrix_295",
+   "area_data": "area_data_081",
+   "maps": [
+    [
+     "MAP_762"
+    ]
+   ],
+   "exits": [
+    {
+     "tile": [
+      16,
+      27
+     ],
+     "facing": "S",
+     "arrive": [
+      16,
+      26
+     ],
+     "step_back": "North",
+     "level": 0
+    }
+   ],
+   "header": "MAP_HEADER_GRAND_UNDERGROUND_VOLCANIC_CAVE_TOP_LEFT",
+   "battle_bg": "BACKGROUND_FLINT",
+   "battle_terrain": "TERRAIN_CAVE",
+   "encounters": {
+    "land_rate": 20,
+    "water_rate": 0,
+    "land": [
+     {
+      "species": "SPECIES_SLUGMA",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_NUMEL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SLUGMA",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_NUMEL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SLUGMA",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_NUMEL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SLUGMA",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_NUMEL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SLUGMA",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_NUMEL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SLUGMA",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_NUMEL",
+      "min": 10,
+      "max": 10
+     }
+    ],
+    "water": [
+     {
+      "species": "SPECIES_NONE",
+      "min": 1,
+      "max": 1
+     },
+     {
+      "species": "SPECIES_NONE",
+      "min": 1,
+      "max": 1
+     },
+     {
+      "species": "SPECIES_NONE",
+      "min": 1,
+      "max": 1
+     },
+     {
+      "species": "SPECIES_NONE",
+      "min": 1,
+      "max": 1
+     },
+     {
+      "species": "SPECIES_NONE",
+      "min": 1,
+      "max": 1
+     },
+     {
+      "species": "SPECIES_NONE",
+      "min": 1,
+      "max": 1
+     },
+     {
+      "species": "SPECIES_NONE",
+      "min": 1,
+      "max": 1
+     },
+     {
+      "species": "SPECIES_NONE",
+      "min": 1,
+      "max": 1
+     },
+     {
+      "species": "SPECIES_NONE",
+      "min": 1,
+      "max": 1
+     },
+     {
+      "species": "SPECIES_NONE",
+      "min": 1,
+      "max": 1
+     },
+     {
+      "species": "SPECIES_NONE",
+      "min": 1,
+      "max": 1
+     },
+     {
+      "species": "SPECIES_NONE",
+      "min": 1,
+      "max": 1
+     }
+    ]
+   }
+  },
+  "Volcanic_Cave_topright": {
+   "biome": "volcanic",
+   "matrix": "map_matrix_296",
+   "area_data": "area_data_082",
+   "maps": [
+    [
+     "MAP_763"
+    ]
+   ],
+   "exits": [
+    {
+     "tile": [
+      28,
+      16
+     ],
+     "facing": "E",
+     "arrive": [
+      27,
+      16
+     ],
+     "step_back": "West",
+     "level": 0
+    },
+    {
+     "tile": [
+      16,
+      27
+     ],
+     "facing": "S",
+     "arrive": [
+      16,
+      26
+     ],
+     "step_back": "North",
+     "level": 0
+    }
+   ],
+   "header": "MAP_HEADER_GRAND_UNDERGROUND_VOLCANIC_CAVE_TOP_RIGHT",
+   "battle_bg": "BACKGROUND_FLINT",
+   "battle_terrain": "TERRAIN_CAVE",
+   "encounters": {
+    "land_rate": 20,
+    "water_rate": 0,
+    "land": [
+     {
+      "species": "SPECIES_SLUGMA",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_NUMEL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SLUGMA",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_NUMEL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SLUGMA",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_NUMEL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SLUGMA",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_NUMEL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SLUGMA",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_NUMEL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SLUGMA",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_NUMEL",
+      "min": 10,
+      "max": 10
+     }
+    ],
+    "water": [
+     {
+      "species": "SPECIES_NONE",
+      "min": 1,
+      "max": 1
+     },
+     {
+      "species": "SPECIES_NONE",
+      "min": 1,
+      "max": 1
+     },
+     {
+      "species": "SPECIES_NONE",
+      "min": 1,
+      "max": 1
+     },
+     {
+      "species": "SPECIES_NONE",
+      "min": 1,
+      "max": 1
+     },
+     {
+      "species": "SPECIES_NONE",
+      "min": 1,
+      "max": 1
+     },
+     {
+      "species": "SPECIES_NONE",
+      "min": 1,
+      "max": 1
+     },
+     {
+      "species": "SPECIES_NONE",
+      "min": 1,
+      "max": 1
+     },
+     {
+      "species": "SPECIES_NONE",
+      "min": 1,
+      "max": 1
+     },
+     {
+      "species": "SPECIES_NONE",
+      "min": 1,
+      "max": 1
+     },
+     {
+      "species": "SPECIES_NONE",
+      "min": 1,
+      "max": 1
+     },
+     {
+      "species": "SPECIES_NONE",
+      "min": 1,
+      "max": 1
+     },
+     {
+      "species": "SPECIES_NONE",
+      "min": 1,
+      "max": 1
+     }
+    ]
+   }
   }
  },
  "map_files": [
@@ -1011,6 +1336,8 @@
   "map_data_758.bin",
   "map_data_759.bin",
   "map_data_760.bin",
-  "map_data_761.bin"
+  "map_data_761.bin",
+  "map_data_762.bin",
+  "map_data_763.bin"
  ]
 }
