@@ -131,7 +131,9 @@ def main():
                                                 'maps': [row[:] for row in grid], 'exits': info['exits'],
                                                 'header': header_for(data),
                                                 'battle_bg': data.get('battle_bg') or DEFAULT_BATTLE_BG,
+                                                'weather': data.get('weather') or 'OVERWORLD_WEATHER_CLEAR',
                                                 'battle_terrain': data.get('battle_terrain') or DEFAULT_TERRAIN.get(data['biome'], 'TERRAIN_CAVE'),
+                                                'water_battle_bg': data.get('water_battle_bg') or 'BACKGROUND_WATER',
                                                 'encounters': data.get('encounters') or {}}
     new_state['map_files'] = map_files
     map_ids = list(range(first_map, next_map))
@@ -172,7 +174,7 @@ def main():
     for name, h in new_state['hideaways'].items():
         if h['header']:
             apply_header(h)
-            terrains.append((h['header'], h['battle_terrain']))
+            terrains.append((h['header'], h['battle_terrain'], h.get('water_battle_bg') or 'BACKGROUND_WATER'))
             encounters.append((name, h['header'], h['encounters']))
     write_terrains(terrains)
     write_encounters(encounters)
@@ -194,7 +196,7 @@ def main():
 
 
 def write_terrains(terrains):
-    rows = ''.join('    { %s, %s },\n' % t for t in terrains) or '    { MAP_HEADER_INVALID, TERRAIN_MAX },\n'
+    rows = ''.join('    { %s, %s, %s },\n' % t for t in terrains) or '    { MAP_HEADER_INVALID, TERRAIN_MAX, BACKGROUND_WATER },\n'
     text = ('#ifndef POKEPLATINUM_DATA_UNDERGROUND_HIDEAWAY_TERRAIN_H\n#define POKEPLATINUM_DATA_UNDERGROUND_HIDEAWAY_TERRAIN_H\n\n'
             'static const HideawayTerrain sHideawayTerrains[] = {\n' + rows + '};\n\n#endif\n')
     write_text(TERRAIN_H, text, False)
@@ -406,6 +408,7 @@ def apply_header(h):
     body = re.sub(r'\.areaDataArchiveID = \w+', '.areaDataArchiveID = %s' % h['area_data'], m.group(2))
     body = re.sub(r'\.mapMatrixID = \w+', '.mapMatrixID = %s' % h['matrix'], body)
     body = re.sub(r'\.battleBG = \w+', '.battleBG = %s' % h['battle_bg'], body)
+    body = re.sub(r'\.weather = \w+', '.weather = %s' % h.get('weather', 'OVERWORLD_WEATHER_CLEAR'), body)
     write_text(HEADERS, text[:m.start(2)] + body + text[m.end(2):], crlf)
     if not h['exits']:
         return

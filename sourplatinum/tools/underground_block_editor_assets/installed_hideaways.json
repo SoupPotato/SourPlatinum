@@ -42,7 +42,9 @@
    ],
    "header": "MAP_HEADER_GRAND_UNDERGROUND_GRASSLAND_CAVE_BOTTOMLEFT",
    "battle_bg": "BACKGROUND_AARON",
+   "weather": "OVERWORLD_WEATHER_CLEAR",
    "battle_terrain": "TERRAIN_PLAIN",
+   "water_battle_bg": "BACKGROUND_WATER",
    "encounters": {
     "land_rate": 20,
     "water_rate": 0,
@@ -198,7 +200,9 @@
    ],
    "header": "MAP_HEADER_GRAND_UNDERGROUND_GRASSLAND_CAVE_BOTTOMRIGHT",
    "battle_bg": "BACKGROUND_AARON",
+   "weather": "OVERWORLD_WEATHER_CLEAR",
    "battle_terrain": "TERRAIN_PLAIN",
+   "water_battle_bg": "BACKGROUND_WATER",
    "encounters": {
     "land_rate": 20,
     "water_rate": 0,
@@ -367,7 +371,9 @@
    ],
    "header": "MAP_HEADER_GRAND_UNDERGROUND_GRASSLAND_CAVE_MIDDLELEFT",
    "battle_bg": "BACKGROUND_AARON",
+   "weather": "OVERWORLD_WEATHER_CLEAR",
    "battle_terrain": "TERRAIN_PLAIN",
+   "water_battle_bg": "BACKGROUND_WATER",
    "encounters": {
     "land_rate": 20,
     "water_rate": 0,
@@ -536,7 +542,9 @@
    ],
    "header": "MAP_HEADER_GRAND_UNDERGROUND_GRASSLAND_CAVE_TOPLEFT",
    "battle_bg": "BACKGROUND_AARON",
+   "weather": "OVERWORLD_WEATHER_CLEAR",
    "battle_terrain": "TERRAIN_PLAIN",
+   "water_battle_bg": "BACKGROUND_WATER",
    "encounters": {
     "land_rate": 20,
     "water_rate": 0,
@@ -705,7 +713,9 @@
    ],
    "header": "MAP_HEADER_GRAND_UNDERGROUND_GRASSLAND_CAVE_TOPRIGHT",
    "battle_bg": "BACKGROUND_AARON",
+   "weather": "OVERWORLD_WEATHER_CLEAR",
    "battle_terrain": "TERRAIN_PLAIN",
+   "water_battle_bg": "BACKGROUND_WATER",
    "encounters": {
     "land_rate": 20,
     "water_rate": 0,
@@ -835,13 +845,184 @@
     ]
    }
   },
-  "Volcanic_Cave_bottomright": {
-   "biome": "volcanic",
+  "Icy_Cave_topleft": {
+   "biome": "icy",
    "matrix": "map_matrix_294",
    "area_data": "area_data_080",
    "maps": [
     [
      "MAP_761"
+    ]
+   ],
+   "exits": [
+    {
+     "tile": [
+      28,
+      16
+     ],
+     "facing": "E",
+     "arrive": [
+      27,
+      16
+     ],
+     "step_back": "West",
+     "level": 0
+    },
+    {
+     "tile": [
+      16,
+      27
+     ],
+     "facing": "S",
+     "arrive": [
+      16,
+      26
+     ],
+     "step_back": "North",
+     "level": 0
+    }
+   ],
+   "header": "MAP_HEADER_GRAND_UNDERGROUND_ICY_CAVE_TOP_LEFT",
+   "battle_bg": "BACKGROUND_ICY_CAVE",
+   "weather": "OVERWORLD_WEATHER_COLD_MIST",
+   "battle_terrain": "TERRAIN_ICE",
+   "water_battle_bg": "BACKGROUND_ICY_CAVE",
+   "encounters": {
+    "land_rate": 20,
+    "water_rate": 20,
+    "land": [
+     {
+      "species": "SPECIES_SMOOCHUM",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SNORUNT",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SMOOCHUM",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SNORUNT",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SMOOCHUM",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SNORUNT",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SMOOCHUM",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SNORUNT",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SMOOCHUM",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SNORUNT",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SMOOCHUM",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SNORUNT",
+      "min": 10,
+      "max": 10
+     }
+    ],
+    "water": [
+     {
+      "species": "SPECIES_SEEL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SPHEAL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SEEL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SPHEAL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SEEL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SPHEAL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SEEL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SPHEAL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SEEL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SPHEAL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SEEL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SPHEAL",
+      "min": 10,
+      "max": 10
+     }
+    ]
+   }
+  },
+  "Volcanic_Cave_bottomright": {
+   "biome": "volcanic",
+   "matrix": "map_matrix_295",
+   "area_data": "area_data_081",
+   "maps": [
+    [
+     "MAP_762"
     ]
    ],
    "exits": [
@@ -874,7 +1055,9 @@
    ],
    "header": "MAP_HEADER_GRAND_UNDERGROUND_VOLCANIC_CAVE_BOTTOM_RIGHT",
    "battle_bg": "BACKGROUND_FLINT",
+   "weather": "OVERWORLD_WEATHER_CLEAR",
    "battle_terrain": "TERRAIN_CAVE",
+   "water_battle_bg": "BACKGROUND_WATER",
    "encounters": {
     "land_rate": 20,
     "water_rate": 0,
@@ -1006,11 +1189,11 @@
   },
   "Volcanic_Cave_topleft": {
    "biome": "volcanic",
-   "matrix": "map_matrix_295",
-   "area_data": "area_data_081",
+   "matrix": "map_matrix_296",
+   "area_data": "area_data_082",
    "maps": [
     [
-     "MAP_762"
+     "MAP_763"
     ]
    ],
    "exits": [
@@ -1030,7 +1213,9 @@
    ],
    "header": "MAP_HEADER_GRAND_UNDERGROUND_VOLCANIC_CAVE_TOP_LEFT",
    "battle_bg": "BACKGROUND_FLINT",
+   "weather": "OVERWORLD_WEATHER_CLEAR",
    "battle_terrain": "TERRAIN_CAVE",
+   "water_battle_bg": "BACKGROUND_WATER",
    "encounters": {
     "land_rate": 20,
     "water_rate": 0,
@@ -1162,11 +1347,11 @@
   },
   "Volcanic_Cave_topright": {
    "biome": "volcanic",
-   "matrix": "map_matrix_296",
-   "area_data": "area_data_082",
+   "matrix": "map_matrix_297",
+   "area_data": "area_data_083",
    "maps": [
     [
-     "MAP_763"
+     "MAP_764"
     ]
    ],
    "exits": [
@@ -1199,7 +1384,9 @@
    ],
    "header": "MAP_HEADER_GRAND_UNDERGROUND_VOLCANIC_CAVE_TOP_RIGHT",
    "battle_bg": "BACKGROUND_FLINT",
+   "weather": "OVERWORLD_WEATHER_CLEAR",
    "battle_terrain": "TERRAIN_CAVE",
+   "water_battle_bg": "BACKGROUND_WATER",
    "encounters": {
     "land_rate": 20,
     "water_rate": 0,
@@ -1338,6 +1525,7 @@
   "map_data_760.bin",
   "map_data_761.bin",
   "map_data_762.bin",
-  "map_data_763.bin"
+  "map_data_763.bin",
+  "map_data_764.bin"
  ]
 }

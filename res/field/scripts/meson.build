@@ -1063,6 +1063,7 @@ scr_seq_files = files(
     'scripts_init_grand_underground_volcanic_cave_bottom_right.s',
     'scripts_init_grand_underground_volcanic_cave_top_left.s',
     'scripts_init_grand_underground_volcanic_cave_top_right.s',
+    'scripts_init_grand_underground_icy_cave_top_left.s',
     'scripts_counterpart_talk.s',
     'scripts_twinleaf_town.s',
     'scripts_twinleaf_town_rival_house_1f.s',
@@ -1144,6 +1145,7 @@ scr_seq_files = files(
     'scripts_grand_underground_volcanic_cave_bottom_right.s',
     'scripts_grand_underground_volcanic_cave_top_left.s',
     'scripts_grand_underground_volcanic_cave_top_right.s',
+    'scripts_grand_underground_icy_cave_top_left.s',
 )
 
 scr_seq_narc = custom_target('scr_seq.narc',

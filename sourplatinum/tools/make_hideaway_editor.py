@@ -92,23 +92,15 @@ def tile_animations():
         return {}
     registry = json.load(open(TA.REGISTRY))
     editor_key = {v: k for k, v in BH.OUTPUT_NAMES.items()}
-    members = TA.read_narc(TA.NARC)
-    count = struct.unpack_from('<I', members[0], 0)[0]
     out = {}
-    for i in range(count):
-        entry = members[0][4 + i * TA.ENTRY_SIZE:4 + (i + 1) * TA.ENTRY_SIZE]
-        name = entry[:16].split(b'\0')[0].decode('latin-1')
-        key = 'floors/' + editor_key.get(name, name)
+    for anim in TA.load_anims(TA.NARC):
+        name = anim['name']
+        key = next((d + '/' + editor_key.get(name, name) for d in ('floors', 'decals') if d + '/' + editor_key.get(name, name) in tex), 'floors/' + editor_key.get(name, name))
         if name not in registry or key not in tex:
             continue
         reg = registry[name]
-        frames = list(nitro_tex.textures(members[1 + i]).values())
-        steps = []
-        for k in range(18):
-            frame, time = entry[16 + 2 * k], entry[17 + 2 * k]
-            if frame == 0xff:
-                break
-            steps.append((frame, max(1, time)))
+        frames = list(nitro_tex.textures(anim['data']).values())
+        steps = [(frame, time + 1) for frame, time in anim['steps']]
         if len(steps) < 2 or any(f >= len(frames) for f, t in steps):
             continue
         uris = {}
@@ -195,6 +187,10 @@ button.on { border-color: var(--accent); color: var(--accent); }
 #encSummary { margin-top: 8px; }
 #encWarn { color: var(--bad); }
 main { display: flex; gap: 16px; padding: 16px; align-items: flex-start; flex-wrap: wrap; }
+#mapCol { display: flex; flex-direction: column; gap: 16px; min-width: 0; max-width: 100%; width: min-content; }
+#mapRow { width: max-content; max-width: 100%; }
+#mapRow { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+#mapCol #encPanel { margin: 0; }
 #grid { image-rendering: pixelated; cursor: crosshair; background: #000; max-width: 100%; touch-action: none; }
 #view { position: relative; }
 #view canvas { display: block; width: 640px; height: 640px; max-width: 100%; border-radius: 4px; cursor: grab; touch-action: none; background: #26232a; }
@@ -242,11 +238,37 @@ kbd { background: #00000055; border: 1px solid var(--line); border-radius: 3px; 
   <label>Brightness <input type="range" id="brightness" min="40" max="100" step="5" style="vertical-align:middle"> <span id="brightnessValue"></span></label>
   <label>Battle background <select id="battleBg"></select></label>
   <label>Battle ground <select id="battleTerrain"></select></label>
+  <label title="Background for battles while surfing in this room.">Surf battle background <select id="waterBattleBg"></select></label>
+  <label title="Overworld weather in this room. Snow and the blizzard also start battles with Hail, as on Route 217; cold mist on its own does not.">Weather <select id="weather"></select></label>
   <label title="The game map this room uses. Leave empty to make one from the hideaway name. Two rooms must not share one.">Map header <input type="text" id="mapHeader" size="40" spellcheck="false"></label>
 </div>
 <main>
+  <div id="mapCol">
+  <div id="mapRow">
   <canvas id="grid"></canvas>
   <div id="view"><canvas id="view3d"></canvas><div id="viewHint">Drag to orbit &middot; right-drag to pan &middot; scroll to zoom</div></div>
+  </div>
+<section class="panel" id="encPanel">
+  <h2>Encounters</h2>
+  <div class="tools">
+    <button data-enc="land" class="on">Land (cave floor)</button>
+    <button data-enc="water">Water (surfing)</button>
+  </div>
+  <div class="row">
+    <span class="label">Encounter rate</span>
+    <input type="number" id="encRate" min="0" max="255" class="lv">
+    <span id="encRateHint" style="color:var(--muted)"></span>
+  </div>
+  <table>
+    <thead><tr><th>Slot</th><th></th><th>PokÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â©mon</th><th>Min level</th><th>Max level</th><th>Encounter chance</th><th>Slot ratio</th></tr></thead>
+    <tbody id="encRows"></tbody>
+  </table>
+  <datalist id="speciesList"></datalist>
+  <div id="encSummary"></div>
+  <p id="encWarn"></p>
+  <p>Hideaways work like caves: every floor tile can start a battle, and surfable water uses the water table. Each slot has its own level range. The rate is how often battles start (caves in Platinum use about 10; 0 turns them off). If any slot is empty while the rate is above 0, the installer turns that table off.</p>
+</section>
+  </div>
   <div id="side">
     <div class="panel">
       <h2>Terrain</h2>
@@ -256,7 +278,9 @@ kbd { background: #00000055; border: 1px solid var(--line); border-radius: 3px; 
         <button data-tool="~"><span class="swatch" style="background:#4a7fc0"></span>Water / lava <kbd>3</kbd></button>
         <button data-tool="X"><span class="swatch" style="background:#000;border:1px solid #b5713f"></span>Exit <kbd>4</kbd></button>
         <button data-tool="height"><span class="swatch" style="background:linear-gradient(#ece6df,#3a281e)"></span>Height only <kbd>5</kbd></button>
+        <button data-tool="square"><span class="swatch" style="background:#fff;clip-path:polygon(0 0,100% 0,100% 30%,30% 30%,30% 100%,0 100%)"></span>Square corner <kbd>9</kbd></button>
       </div>
+      <p>Square corner: brush over the bank tiles at a bend to give them square, stepped corners instead of the rounded or diagonal ones. Brush again to turn it off.</p>
       <div class="row"><span class="label">Floor level</span><span class="tools" id="floorLevels"></span></div>
       <div class="row"><span class="label">Rock height</span><span class="tools" id="rockHeights"></span></div>
       <div class="row"><span class="label">Water level</span><span class="tools" id="liquidLevels"></span></div>
@@ -280,7 +304,7 @@ kbd { background: #00000055; border: 1px solid var(--line); border-radius: 3px; 
         <canvas id="lightPreview" width="96" height="96" style="width:96px;height:96px;border-radius:4px;background:#000"></canvas>
         <p id="lightText" style="flex:1;margin:0"></p>
       </div>
-      <p>The battle preview uses the chosen background and ground, in the day, evening or night palette that matches the lighting. The ball shows how the lighting shades the player, Pokémon and NPCs. Fixed times of day also tint the hideaway map itself.</p>
+      <p>The battle preview uses the chosen background and ground, in the day, evening or night palette that matches the lighting. The ball shows how the lighting shades the player, PokÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â©mon and NPCs. Fixed times of day also tint the hideaway map itself.</p>
     </div>
     <div class="panel">
       <h2>Hideaway</h2>
@@ -295,34 +319,17 @@ kbd { background: #00000055; border: 1px solid var(--line); border-radius: 3px; 
     </div>
   </div>
 </main>
-<section class="panel" id="encPanel">
-  <h2>Encounters</h2>
-  <div class="tools">
-    <button data-enc="land" class="on">Land (cave floor)</button>
-    <button data-enc="water">Water (surfing)</button>
-  </div>
-  <div class="row">
-    <span class="label">Encounter rate</span>
-    <input type="number" id="encRate" min="0" max="255" class="lv">
-    <span id="encRateHint" style="color:var(--muted)"></span>
-  </div>
-  <table>
-    <thead><tr><th>Slot</th><th></th><th>Pokémon</th><th>Min level</th><th>Max level</th><th>Encounter chance</th><th>Slot ratio</th></tr></thead>
-    <tbody id="encRows"></tbody>
-  </table>
-  <datalist id="speciesList"></datalist>
-  <div id="encSummary"></div>
-  <p id="encWarn"></p>
-  <p>Hideaways work like caves: every floor tile can start a battle, and surfable water uses the water table. Each slot has its own level range. The rate is how often battles start (caves in Platinum use about 10; 0 turns them off). If any slot is empty while the rate is above 0, the installer turns that table off.</p>
-</section>
+
 <script>
 const BIOMES = __BIOMES__;
 const HTEX = __HTEX__;
 const ANIM = __ANIM__;
 const BANK_RIM_FLOORS = {};
 const BANK_RIM_WALLS = {};
+const WALL_EDGES = { hgsf_ice: 'seafoam_snow' };
+const inset = (u, n = 8) => (0.5 + u * (n - 1)) / n;
 const PONDS = { seafoam_water: { pond_bank: 'decals/seafoam_pond_bank', pond_band: 'decals/seafoam_pond_band' } };
-const POND_BANK = [[0, 0, 0.98], [2, -0.3, 0.793], [3.2, -2.6, 0.652], [3.7, -6.3, 0.242], [5, -7.6, 0.023]];
+const POND_BANK = [[0, 0, 0.98], [3.2, -2.6, 0.652], [5, -7.6, 0.023]];
 const POND_BAND = [[5, -7.7, 0.41], [8, -7.7, 0.062]];
 function pondTris(sig, gx, gy) {
   const T = 16, out = [], white = [1, 1, 1];
@@ -470,7 +477,7 @@ const WEIGHTS = [1, 2, 1, 2, 0, 2, 1, 2, 1];
 const FRONT_TO_DOOR = { '0,1': 'N', '0,-1': 'S', '1,0': 'W', '-1,0': 'E' };
 
 let N = 32, S = 20, biome = 'grassland', extra = {};
-let T = [], Hh = [], Pn = [], objects = [];
+let T = [], Hh = [], Pn = [], objects = [], SQ = new Set(), squareAdd = true;
 let tool = '.', floorLevel = 0, rockHeight = 2, liquidLevel = 0, curTex = '@floor', curObj = null, curRot = 0;
 let painting = false, rectStart = null, hover = null, before = null;
 const undoStack = [], redoStack = [];
@@ -518,6 +525,7 @@ function blank(n) {
   }
   T[4][n / 2] = 'X';
   objects = [];
+  SQ = new Set();
 }
 
 function fromFile(d) {
@@ -547,6 +555,7 @@ function fromFile(d) {
     }
   }
   objects = (d.objects || []).map(o => { const [w, h] = footprint(o.key, o.rot || 0); return Object.assign({}, o, { w, h }); });
+  SQ = new Set((d.square || []).map(q => q[0] + ',' + q[1]));
 }
 
 function toFile() {
@@ -556,13 +565,15 @@ function toFile() {
   const tiles = T.map(r => r.join(''));
   const levelRows = Hh.map(r => r.slice());
   const paint = Pn.map(r => r.map(p => p ? idx(p) : '-').join(''));
-  return Object.assign({}, extra, { name, biome, palette, tiles, levels: levelRows, paint, objects: objects.map(o => Object.assign({}, o)) });
+  const out = Object.assign({}, extra, { name, biome, palette, tiles, levels: levelRows, paint, objects: objects.map(o => Object.assign({}, o)) });
+  if (SQ.size) out.square = [...SQ].map(k => k.split(',').map(Number)).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+  return out;
 }
 
-function snapshot() { return JSON.stringify({ T, Hh, Pn, objects, N, extra }); }
+function snapshot() { return JSON.stringify({ T, Hh, Pn, objects, N, extra, SQ: [...SQ] }); }
 function restore(s) {
   const d = JSON.parse(s);
-  T = d.T; Hh = d.Hh; Pn = d.Pn; objects = d.objects; extra = d.extra || {};
+  T = d.T; Hh = d.Hh; Pn = d.Pn; objects = d.objects; extra = d.extra || {}; SQ = new Set(d.SQ || []);
   if (window.refreshSettings) refreshSettings();
   if (d.N !== N) { N = d.N; resizeGrid(); }
   draw();
@@ -704,6 +715,13 @@ function draw() {
       ctx.fill();
     }
   }
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1.5, S / 8);
+  for (const k of SQ) {
+    const [x, z] = k.split(',').map(Number);
+    if (!inside(x, z)) continue;
+    const m = S * 0.2, l = S * 0.45;
+    ctx.beginPath(); ctx.moveTo(x * S + m, z * S + m + l); ctx.lineTo(x * S + m, z * S + m); ctx.lineTo(x * S + m + l, z * S + m); ctx.stroke();
+  }
   for (const o of objects) {
     const p = PROPS[o.key];
     const w = o.w || 1, h = o.h || 1;
@@ -785,6 +803,8 @@ function apply(x, z) {
     else if (t === '.') Hh[z][x] = floorLevel;
   } else if (tool === 'paint') {
     if (t !== 'X') Pn[z][x] = curTex;
+  } else if (tool === 'square') {
+    if (squareAdd) SQ.add(x + ',' + z); else SQ.delete(x + ',' + z);
   } else if (tool === 'erase') {
     const i = objectAt(x, z);
     if (i >= 0) objects.splice(i, 1);
@@ -820,6 +840,7 @@ cv.addEventListener('pointerdown', e => {
   before = snapshot();
   cv.setPointerCapture(e.pointerId);
   if (tool === 'object') { placeObject(x, z); commit(); draw(); return; }
+  squareAdd = !SQ.has(x + ',' + z);
   if (e.shiftKey) { rectStart = t; hover = t; draw(); return; }
   painting = t; apply(x, z); draw();
 });
@@ -911,7 +932,7 @@ function buildObjPalette() {
 document.getElementById('rotate').onclick = () => { curRot = (curRot + 1) % 4; draw(); };
 document.addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
-  const keys = { 1: '.', 2: '#', 3: '~', 4: 'X', 5: 'height', 6: 'paint', 7: 'object', 8: 'erase' };
+  const keys = { 1: '.', 2: '#', 3: '~', 4: 'X', 5: 'height', 6: 'paint', 7: 'object', 8: 'erase', 9: 'square' };
   if (keys[e.key]) { if (keys[e.key] === 'object' && !curObj) return; setTool(keys[e.key]); }
   if (e.key === 'r' || e.key === 'R') { curRot = (curRot + 1) % 4; draw(); }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
@@ -938,6 +959,9 @@ fillSelect('walls', [['', 'Type default']].concat(Object.entries(WALLS).map(([k,
 fillSelect('lighting', [['', 'Default for the cave walls']].concat(Object.entries(LIGHTINGS)));
 fillSelect('battleBg', BGS.map(b => [b, pretty(b)]));
 fillSelect('battleTerrain', TERRAINS.map(t => [t, pretty(t)]));
+fillSelect('waterBattleBg', BGS.map(b => [b, pretty(b)]));
+fillSelect('weather', [['OVERWORLD_WEATHER_CLEAR', 'None'], ['OVERWORLD_WEATHER_COLD_MIST', 'Cold mist (Route 216, no snow)'], ['OVERWORLD_WEATHER_BLIZZARD', 'Cold mist and blizzard (Route 217)'],
+  ['OVERWORLD_WEATHER_HEAVY_SNOW', 'Heavy snow'], ['OVERWORLD_WEATHER_SNOWING', 'Snowfall'], ['OVERWORLD_WEATHER_FOG', 'Fog']]);
 const previewImages = {};
 function previewImage(src, then) {
   if (!src) return null;
@@ -1076,6 +1100,8 @@ function refreshSettings() {
   document.getElementById('brightnessValue').textContent = Math.round(brightness() * 100) + '%';
   document.getElementById('battleBg').value = extra.battle_bg || 'BACKGROUND_CAVE_3';
   document.getElementById('battleTerrain').value = extra.battle_terrain || DEFAULT_TERRAIN[biome] || 'TERRAIN_CAVE';
+  document.getElementById('weather').value = extra.weather || 'OVERWORLD_WEATHER_CLEAR';
+  document.getElementById('waterBattleBg').value = extra.water_battle_bg || 'BACKGROUND_WATER';
   document.getElementById('mapHeader').value = extra.header || '';
   document.getElementById('mapHeader').placeholder = autoHeader();
   drawPreviews();
@@ -1091,6 +1117,8 @@ document.getElementById('lighting').onchange = e => setting('lighting', e.target
 document.getElementById('brightness').oninput = e => setting('brightness', +e.target.value / 100, 1);
 document.getElementById('battleBg').onchange = e => setting('battle_bg', e.target.value, 'BACKGROUND_CAVE_3');
 document.getElementById('battleTerrain').onchange = e => setting('battle_terrain', e.target.value, DEFAULT_TERRAIN[biome] || 'TERRAIN_CAVE');
+document.getElementById('weather').onchange = e => setting('weather', e.target.value, 'OVERWORLD_WEATHER_CLEAR');
+document.getElementById('waterBattleBg').onchange = e => setting('water_battle_bg', e.target.value, 'BACKGROUND_WATER');
 function autoHeader() {
   return 'MAP_HEADER_GRAND_UNDERGROUND_' + (document.getElementById('name').value || 'hideaway').toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 }
@@ -1145,7 +1173,7 @@ function openData(d, fallbackName) {
   const n = Array.isArray(d.tiles) ? d.tiles.length : 0;
   if ((n !== 32 && n !== 64) || d.tiles.some(r => r.length !== n)) { alert('Not a 32x32 or 64x64 hideaway file'); return false; }
   extra = Object.assign({}, d);
-  for (const k of ['tiles', 'name', 'biome', 'palette', 'heights', 'levels', 'paint', 'objects']) delete extra[k];
+  for (const k of ['tiles', 'name', 'biome', 'palette', 'heights', 'levels', 'paint', 'objects', 'square']) delete extra[k];
   biome = BIOMES[d.biome] ? d.biome : 'grassland';
   biomeSel.value = biome;
   fromFile(d);
@@ -1274,6 +1302,42 @@ setTool('.');
       fallback[sig] = best ? best[1] : null;
     }
     return fallback[sig] ? KIT.pieces[fallback[sig]].tris : [];
+  }
+  const SQUARE_FACES = { N: '000111222', S: '222111000', W: '012012012', E: '210210210' };
+  function clipHalf(tris, a, b, c) {
+    const out = [];
+    for (const t of tris) {
+      const v = t.p.map((p, i) => [p, t.uv[i], t.c[i], a * p[0] + b * p[1] + c]);
+      const poly = [];
+      for (let i = 0; i < 3; i++) {
+        const p = v[i], q = v[(i + 1) % 3];
+        if (p[3] >= -1e-6) poly.push(p);
+        if ((p[3] > 1e-6 && q[3] < -1e-6) || (p[3] < -1e-6 && q[3] > 1e-6)) {
+          const s = p[3] / (p[3] - q[3]), mix = (u, w) => u.map((x, k) => x + (w[k] - x) * s);
+          poly.push([mix(p[0], q[0]), mix(p[1], q[1]), mix(p[2], q[2]), 0]);
+        }
+      }
+      for (let k = 1; k + 1 < poly.length; k++) {
+        const tri = [poly[0], poly[k], poly[k + 1]];
+        const area = (tri[1][0][0] - tri[0][0][0]) * (tri[2][0][1] - tri[0][0][1]) - (tri[2][0][0] - tri[0][0][0]) * (tri[1][0][1] - tri[0][0][1]);
+        if (Math.abs(area) > 1e-6) out.push(Object.assign({}, t, { p: tri.map(q => q[0]), uv: tri.map(q => q[1]), c: tri.map(q => q[2]) }));
+      }
+    }
+    return out;
+  }
+  function squarePiece(sig) {
+    if (sig[4] !== '1' || Object.values(SQUARE_FACES).some(f => !KIT.pieces[f])) return null;
+    const low = ['N', 'W', 'E', 'S'].filter((s, i) => sig[[1, 3, 5, 7][i]] === '0');
+    const corners = [['N', 'W', 0], ['N', 'E', 2], ['S', 'W', 6], ['S', 'E', 8]].filter(k => sig[k[2]] === '0');
+    let v, h, convex;
+    if (low.length === 2 && low.filter(s => s === 'N' || s === 'S').length === 1) {
+      v = low.find(s => s === 'N' || s === 'S'); h = low.find(s => s === 'W' || s === 'E'); convex = true;
+    } else if (!low.length && corners.length === 1) {
+      [v, h] = corners[0]; convex = false;
+    } else return null;
+    const dv = v === 'S' ? [0, 1, 0] : [0, -1, 16], dh = h === 'E' ? [-1, 0, 16] : [1, 0, 0];
+    const diff = dv.map((x, k) => x - dh[k]), neg = diff.map(x => -x);
+    return clipHalf(KIT.pieces[SQUARE_FACES[v]].tris, ...(convex ? neg : diff)).concat(clipHalf(KIT.pieces[SQUARE_FACES[h]].tris, ...(convex ? diff : neg)));
   }
 
   function transformedSig(sig, m) {
@@ -1410,7 +1474,7 @@ setTool('.');
           const [sig, o] = code(x, z);
           const topPaint = (t === '#' || t === 'X') ? Pn[z][x] : null;
           const edge = edgeFor(x, z, lv);
-          for (const tr of piece(sig)) {
+          for (const tr of (SQ.has(x + ',' + z) && squarePiece(sig)) || piece(sig)) {
             const zs = tr.p.map(p => p[2]);
             const flat = Math.max(...zs) - Math.min(...zs) < 0.01;
             let path, cols = tr.c, world = false;
@@ -1424,7 +1488,7 @@ setTool('.');
                 continue;
               }
             }
-            else if (BASE_FLOORS.includes(tr.m) && Math.max(...zs) < 1) { path = texPath(paintAt(x, z, o)); world = true; }
+            else if (BASE_FLOORS.includes(tr.m) && Math.max(...zs) < 1) { path = slope && t === '#' && WALL_EDGES[wallStyle()] ? texPath(WALL_EDGES[wallStyle()]) : texPath(paintAt(x, z, o)); world = true; }
             else if (flat && (TOP_FLOORS.includes(tr.m) || BASE_FLOORS.includes(tr.m)) && topPaint && Math.abs(o * STOREY + zs[0] - level * STOREY) < 0.5) {
               path = texPath(topPaint); world = true; cols = [[0.81, 0.81, 0.81], [0.81, 0.81, 0.81], [0.81, 0.81, 0.81]];
             } else if (BASE_FLOORS.includes(tr.m)) path = walls + 'dun_floor';
@@ -1466,8 +1530,18 @@ setTool('.');
     const PATCH_EDGES = { seafoam_snow: 'decals/seafoam_snow_edge' };
     const PATCH_CORNERS = { seafoam_snow: 'decals/seafoam_snow_corner' };
     const PATCH_INNER = { seafoam_snow: 'decals/seafoam_snow_inner' };
+    const wallPatch = WALL_EDGES[wallStyle()] || null;
+    const higher = (x, z, lvl) => !inside(x, z) || (T[z][x] !== 'X' && (T[z][x] === '#' || L[z][x] > lvl));
+    const flatAt = tiles.map(row => row.map(trs => {
+      const zs = trs.flatMap(tr => tr.p.map(q => q[2]));
+      return zs.length && Math.max(...zs) - Math.min(...zs) < 0.01 ? zs[0] : null;
+    }));
     for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
-      if (T[z][x] !== '.' || SL[z][x] || stampedCells.has(x + ',' + z) || !tiles[z][x].length) continue;
+      const top = T[z][x] === '#' && !!wallPatch && flatAt[z][x] !== null && !!Pn[z][x];
+      if ((T[z][x] !== '.' && !top) || (SL[z][x] && !top) || stampedCells.has(x + ',' + z) || !tiles[z][x].length) continue;
+      const source = top
+        ? (ax, az) => inside(ax, az) && T[az][ax] !== 'X' && !(flatAt[az][ax] !== null && Math.abs(flatAt[az][ax] - flatAt[z][x]) < 0.5)
+        : (ax, az) => higher(ax, az, L[z][x]);
       let rim = null;
       for (const tr of tiles[z][x]) {
         const zs = tr.p.map(q => q[2]);
@@ -1475,6 +1549,7 @@ setTool('.');
         if (RIM_FLOORS[tr.path]) { rim = RIM_FLOORS[tr.path]; break; }
         if (tr.path === walls + 'dun_floor' && RIM_WALLS[wallStyle()]) { rim = RIM_WALLS[wallStyle()]; break; }
       }
+      if (top) rim = null;
       const fz = Math.min(...tiles[z][x].flatMap(tr => tr.p.map(q => q[2]))) + 0.4;
       const own = nameOf(Pn[z][x]);
       const col = tiles[z][x][0].c[0], gx = 16 * x, gy = 16 * (N - z - 1);
@@ -1485,6 +1560,9 @@ setTool('.');
         else if (ins && T[nz][nx] === '.' && L[nz][nx] === L[z][x] && !SL[nz][nx] && PATCH_EDGES[nameOf(Pn[nz][nx])] && own !== nameOf(Pn[nz][nx])) {
           sides[side] = PATCH_EDGES[nameOf(Pn[nz][nx])];
           patchOf[side] = nameOf(Pn[nz][nx]);
+        } else if (wallPatch && own !== wallPatch && source(nx, nz)) {
+          sides[side] = PATCH_EDGES[wallPatch];
+          patchOf[side] = wallPatch;
         }
       }
       const inner = [['W', 'S'], ['W', 'N'], ['E', 'S'], ['E', 'N']].filter(([a, b]) => patchOf[a] && patchOf[b] === patchOf[a] && PATCH_INNER[patchOf[a]] && HTEX[PATCH_INNER[patchOf[a]]]);
@@ -1502,8 +1580,8 @@ setTool('.');
           const [y0, y1] = side === 'N' ? [16 - W, 16] : [0, W];
           quad = [[lo, y0], [hi, y0], [hi, y1], [lo, y1]];
         }
-        const uvOf = ([px, py]) => side === 'W' ? [px / W, (gy + py) / 32] : side === 'E' ? [(16 - px) / W, (gy + py) / 32]
-          : side === 'N' ? [(16 - py) / W, (gx + px) / 32] : [py / W, (gx + px) / 32];
+        const uvOf = ([px, py]) => side === 'W' ? [inset(px / W), (gy + py) / 32] : side === 'E' ? [inset((16 - px) / W), (gy + py) / 32]
+          : side === 'N' ? [inset((16 - py) / W), (gx + px) / 32] : [inset(py / W), (gx + px) / 32];
         for (const [a, b, d] of [[0, 1, 2], [0, 2, 3]]) {
           const pts = [quad[a], quad[b], quad[d]];
           tiles[z][x].push({ path: tex, p: pts.map(q => [q[0], q[1], fz]), uv: pts.map(uvOf), c: [col, col, col], w: false });
@@ -1513,7 +1591,7 @@ setTool('.');
         const cx = a === 'W' ? 0 : 16, cy = b === 'S' ? 0 : 16;
         const xs = a === 'W' ? [0, 8] : [8, 16], ys = b === 'S' ? [0, 8] : [8, 16];
         const quad = [[xs[0], ys[0]], [xs[1], ys[0]], [xs[1], ys[1]], [xs[0], ys[1]]];
-        const iuv = ([px, py]) => [Math.abs(px - cx) / 8, 1 - Math.abs(py - cy) / 8];
+        const iuv = ([px, py]) => [inset(Math.abs(px - cx) / 8), inset(1 - Math.abs(py - cy) / 8)];
         for (const [i0, i1, i2] of [[0, 1, 2], [0, 2, 3]]) {
           const pts = [quad[i0], quad[i1], quad[i2]];
           tiles[z][x].push({ path: PATCH_INNER[patchOf[a]], p: pts.map(q => [q[0], q[1], fz]), uv: pts.map(iuv), c: [col, col, col], w: false });
@@ -1521,13 +1599,16 @@ setTool('.');
       }
       for (const [dx, dz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
         const nx = x + dx, nz = z + dz;
-        if (!inside(nx, nz) || T[nz][nx] !== '.' || L[nz][nx] !== L[z][x] || SL[nz][nx]) continue;
-        const patch = nameOf(Pn[nz][nx]);
+        let patch;
+        if (wallPatch && source(nx, nz)) patch = wallPatch;
+        else if (!inside(nx, nz) || T[nz][nx] !== '.' || L[nz][nx] !== L[z][x] || SL[nz][nx]) continue;
+        else patch = nameOf(Pn[nz][nx]);
         if (!PATCH_CORNERS[patch] || own === patch || !HTEX[PATCH_CORNERS[patch]]) continue;
-        if ((inside(nx, z) && nameOf(Pn[z][nx]) === patch) || (inside(x, nz) && nameOf(Pn[nz][x]) === patch)) continue;
+        const has = (ax, az) => (inside(ax, az) && nameOf(Pn[az][ax]) === patch) || (patch === wallPatch && source(ax, az));
+        if (has(nx, z) || has(x, nz)) continue;
         const xs = dx > 0 ? [8, 16] : [0, 8], ys = dz > 0 ? [0, 8] : [8, 16];
         const quad = [[xs[0], ys[0]], [xs[1], ys[0]], [xs[1], ys[1]], [xs[0], ys[1]]];
-        const cuv = ([px, py]) => [(dx > 0 ? 16 - px : px) / 8, 1 - (dz > 0 ? py : 16 - py) / 8];
+        const cuv = ([px, py]) => [inset((dx > 0 ? 16 - px : px) / 8), inset(1 - (dz > 0 ? py : 16 - py) / 8)];
         for (const [a, b, d] of [[0, 1, 2], [0, 2, 3]]) {
           const pts = [quad[a], quad[b], quad[d]];
           tiles[z][x].push({ path: PATCH_CORNERS[patch], p: pts.map(q => [q[0], q[1], fz]), uv: pts.map(cuv), c: [col, col, col], w: false });

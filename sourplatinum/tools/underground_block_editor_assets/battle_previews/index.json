@@ -114,6 +114,11 @@
    "day": "bg_BACKGROUND_BATTLE_HALL_day.png",
    "evening": "bg_BACKGROUND_BATTLE_HALL_evening.png",
    "night": "bg_BACKGROUND_BATTLE_HALL_night.png"
+  },
+  "BACKGROUND_ICY_CAVE": {
+   "day": "bg_BACKGROUND_ICY_CAVE_day.png",
+   "evening": "bg_BACKGROUND_ICY_CAVE_evening.png",
+   "night": "bg_BACKGROUND_ICY_CAVE_night.png"
   }
  },
  "terrains": {

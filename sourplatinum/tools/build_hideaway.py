@@ -70,7 +70,7 @@ STOREY = 16.0
 COLL_FLOOR = 0x0008
 COLL_BLOCK = 0x8000
 COLL_WATER = 0x0010
-OUTPUT_NAMES = {'sea_still': 'sea', 'lakep': 'lakep.1', 'magma': 'hmagma'}
+OUTPUT_NAMES = {'sea_still': 'sea', 'lakep': 'lakep.1', 'magma': 'hmagma', 'seafoam_water': 'sf_river', 'seafoam_pond_band': 'sf_river_r'}
 WORLD_SCALE = {'magma': 0.8}
 NOT_SURFABLE = ('magma',)
 GLOWING = ('magma',)
@@ -82,6 +82,7 @@ RIM_WIDTHS = {}
 PATCH_EDGES = {'seafoam_snow': 'seafoam_snow_edge'}
 PATCH_CORNERS = {'seafoam_snow': 'seafoam_snow_corner'}
 PATCH_INNER = {'seafoam_snow': 'seafoam_snow_inner'}
+WALL_EDGES = {'hgsf_ice': 'seafoam_snow'}
 PONDS = {'seafoam_water': {'pond_bank': 'seafoam_pond_bank', 'pond_band': 'seafoam_pond_band'}}
 RIM_WALLS = {}
 RIM_BANKS = {}
@@ -179,7 +180,7 @@ def stretch(tris, axis, n):
     return out
 
 
-MODEL_LIMIT = 0xF000
+MODEL_LIMIT = 0x15000
 
 
 def bank_uvs(pts, gx, gy):
@@ -199,12 +200,13 @@ def bank_uvs(pts, gx, gy):
     return out
 
 
-POND_BANK = [(0.0, 0.0, 0.98), (2.0, -0.3, 0.793), (3.2, -2.6, 0.652), (3.7, -6.3, 0.242), (5.0, -7.6, 0.023)]
+POND_BANK = [(0.0, 0.0, 0.98), (3.2, -2.6, 0.652), (5.0, -7.6, 0.023)]
 POND_BAND = [(5.0, -7.7, 0.41), (8.0, -7.7, 0.062)]
 POND_CHAMFER = 4.0
 
 
-def pond_tris(sig, gx, gy):
+def pond_tris(sig, gx, gy, runs=None, water_run=1):
+    runs = runs or {}
     T = B.T
     wet = lambda dx, dy: sig[(dy + 1) * 3 + dx + 1] == 'w'
     land = {'W': not wet(-1, 0), 'E': not wet(1, 0), 'N': not wet(0, -1), 'S': not wet(0, 1)}
@@ -222,8 +224,9 @@ def pond_tris(sig, gx, gy):
             out.append({'m': m, 'p': [list(pts[a]), list(pts[b]), list(pts[c])], 'uv': [list(uvs[a]), list(uvs[b]), list(uvs[c])],
                          'c': [[1.0, 1.0, 1.0]] * 3, 'w': world})
 
-    out_pts = [[0, 0, -WATER_SURFACE], [T, 0, -WATER_SURFACE], [T, T, -WATER_SURFACE], [0, T, -WATER_SURFACE]]
-    quad('water', out_pts, [[0, 0]] * 4, True)
+    if water_run:
+        out_pts = [[0, 0, -WATER_SURFACE], [T * water_run, 0, -WATER_SURFACE], [T * water_run, T, -WATER_SURFACE], [0, T, -WATER_SURFACE]]
+        quad('water', out_pts, [[0, 0]] * 4, True)
     chamfer = lambda d: max(0.0, min(POND_CHAMFER, 8.0 - d))
     frame = {'W': lambda d, s: (d, s), 'E': lambda d, s: (T - d, s), 'S': lambda d, s: (s, d), 'N': lambda d, s: (s, T - d)}
     ends = {'W': ('S', 'N'), 'E': ('S', 'N'), 'S': ('W', 'E'), 'N': ('W', 'E')}
@@ -234,7 +237,7 @@ def pond_tris(sig, gx, gy):
         segs = []
         for d, z, v in prof:
             lo = d + chamfer(d) if land[lo_side] else 0.0
-            hi = T - d - chamfer(d) if land[hi_side] else T
+            hi = T - d - chamfer(d) if land[hi_side] else T * runs.get(side, 1)
             segs.append((d, z, v, lo, hi))
         for (d0, z0, v0, l0, h0), (d1, z1, v1, l1, h1) in zip(segs, segs[1:]):
             pts = [frame[side](d0, l0) + (z0,), frame[side](d0, h0) + (z0,), frame[side](d1, h1) + (z1,), frame[side](d1, l1) + (z1,)]
@@ -251,7 +254,7 @@ def pond_tris(sig, gx, gy):
             quad(mat, [a0 + (z0,), b0 + (z0,), b1 + (z1,), a1 + (z1,)], [(0, v0), (n0, v0), (n1, v1), (0, v1)])
 
     for side in ('W', 'E', 'S', 'N'):
-        if land[side]:
+        if land[side] and runs.get(side, 1):
             strip(side, POND_BANK, 'pond_bank')
             strip(side, POND_BAND, 'pond_band')
     for (h, v), (cx, cy, sx, sy), (dx, dy) in ((('W', 'S'), (0, 0, 1, 1), (-1, 1)), (('W', 'N'), (0, T, 1, -1), (-1, -1)),
@@ -268,6 +271,58 @@ def pond_tris(sig, gx, gy):
             corner(cx, cy, sx, sy, POND_BANK, 'pond_bank', False)
             corner(cx, cy, sx, sy, POND_BAND, 'pond_band', False)
     return out
+
+
+SQUARE_FACES = {'N': '000111222', 'S': '222111000', 'W': '012012012', 'E': '210210210'}
+SIDE_INDEX = {'N': 1, 'W': 3, 'E': 5, 'S': 7}
+CORNER_INDEX = {('N', 'W'): 0, ('N', 'E'): 2, ('S', 'W'): 6, ('S', 'E'): 8}
+
+
+def clip_half(tris, a, b, c):
+    out = []
+    for t in tris:
+        f = [a * p[0] + b * p[1] + c for p in t['p']]
+        verts = list(zip(t['p'], t['uv'], t['c'], f))
+        poly = []
+        for i in range(3):
+            p, q = verts[i], verts[(i + 1) % 3]
+            if p[3] >= -1e-6:
+                poly.append(p[:3])
+            if (p[3] > 1e-6 and q[3] < -1e-6) or (p[3] < -1e-6 and q[3] > 1e-6):
+                s = p[3] / (p[3] - q[3])
+                mix = lambda u, v: [u[k] + (v[k] - u[k]) * s for k in range(len(u))]
+                poly.append((mix(p[0], q[0]), mix(p[1], q[1]), mix(p[2], q[2])))
+        for k in range(1, len(poly) - 1):
+            tri = [poly[0], poly[k], poly[k + 1]]
+            area = (tri[1][0][0] - tri[0][0][0]) * (tri[2][0][1] - tri[0][0][1]) - (tri[2][0][0] - tri[0][0][0]) * (tri[1][0][1] - tri[0][0][1])
+            if abs(area) > 1e-6:
+                out.append(dict(t, p=[list(v[0]) for v in tri], uv=[list(v[1]) for v in tri], c=[list(v[2]) for v in tri]))
+    return out
+
+
+def square_piece(sig):
+    if sig[4] != '1' or any(f not in KIT['pieces'] for f in SQUARE_FACES.values()):
+        return None
+    low = {s for s, i in SIDE_INDEX.items() if sig[i] == '0'}
+    corners = [k for k, i in CORNER_INDEX.items() if sig[i] == '0']
+    if len(low) == 2 and len(low & {'N', 'S'}) == 1:
+        v, h = next(iter(low & {'N', 'S'})), next(iter(low & {'W', 'E'}))
+        convex = True
+    elif not low and len(corners) == 1:
+        v, h = corners[0]
+        convex = False
+    else:
+        return None
+    dv = (0.0, 1.0, 0.0) if v == 'S' else (0.0, -1.0, B.T)
+    dh = (-1.0, 0.0, B.T) if h == 'E' else (1.0, 0.0, 0.0)
+    diff = [dv[k] - dh[k] for k in range(3)]
+    keep_v = [-x for x in diff] if convex else diff
+    keep_h = diff if convex else [-x for x in diff]
+    return clip_half(KIT['pieces'][SQUARE_FACES[v]]['tris'], *keep_v) + clip_half(KIT['pieces'][SQUARE_FACES[h]]['tris'], *keep_h)
+
+
+def inset(u, texels=8):
+    return (0.5 + u * (texels - 1)) / texels
 
 
 def plain_floor(tris):
@@ -357,6 +412,7 @@ class Hideaway:
         if self.w not in (32, 64) or self.h not in (32, 64) or any(len(r) != self.w for r in self.grid):
             raise ValueError('hideaway must be 32x32 or 64x64 tiles')
         self.objects = data.get('objects', [])
+        self.square = set(tuple(p) for p in data.get('square', []))
         self.walls = data.get('walls') or self.biome['walls']
         wall_info = json.load(open(os.path.join(B.ASSETS, 'hideaway_walls.json'))).get(self.walls, {})
         self.wall_shade = float(wall_info.get('shade', 1.0))
@@ -514,11 +570,40 @@ class Hideaway:
                         return self.paint[r + dy][c + dx]
         return self.biome['liquid' if kind == '~' else 'floor']
 
+    def pond_cell(self, c, r, level, liquid):
+        return self.inside(c, r) and self.grid[r][c] == '~' and self.L[r][c] == level and not self.slope[r][c] \
+            and self.nearest_paint(c, r, '~') == liquid
+
+    def pond_plain(self, c, r, side, level, liquid):
+        if not self.pond_cell(c, r, level, liquid):
+            return False
+        wet = lambda dx, dy: self.is_water(c + dx, r + dy, level)
+        land = {'W': not wet(-1, 0), 'E': not wet(1, 0), 'N': not wet(0, -1), 'S': not wet(0, 1)}
+        if side == 'water':
+            return True
+        across = ('S', 'N') if side in 'WE' else ('W', 'E')
+        return land[side] and not land[across[0]] and not land[across[1]]
+
+    def pond_run(self, c, r, side):
+        level, liquid = self.L[r][c], self.nearest_paint(c, r, '~')
+        if not self.pond_plain(c, r, side, level, liquid):
+            return 1
+        step = (0, -1) if side in 'WE' else (1, 0)
+        prev = (c - step[0], r - step[1])
+        same_block = lambda a, b: a // 32 == c // 32 and b // 32 == r // 32
+        if same_block(*prev) and self.pond_plain(prev[0], prev[1], side, level, liquid):
+            return 0
+        n = 1
+        while same_block(c + step[0] * n, r + step[1] * n) and self.pond_plain(c + step[0] * n, r + step[1] * n, side, level, liquid):
+            n += 1
+        return n
+
     def resolve_pond(self, c, r, sig):
         liquid = self.nearest_paint(c, r, '~')
         land = self.nearest_paint(c, r, '.')
         out = []
-        for t in pond_tris(sig, c * B.T, (self.h - r - 1) * B.T):
+        runs = {side: self.pond_run(c, r, side) for side in 'WESN'}
+        for t in pond_tris(sig, c * B.T, (self.h - r - 1) * B.T, runs, self.pond_run(c, r, 'water')):
             mat = {'water': liquid, 'floor': land}.get(t['m']) or PONDS[liquid][t['m']]
             out.append(dict(t, m=mat, p=[[p[0], p[1], p[2] + self.L[r][c] * STOREY] for p in t['p']]))
         return out
@@ -582,7 +667,8 @@ class Hideaway:
         out = []
         top_paint = self.paint[r][c] if self.grid[r][c] in '#X' else None
         edge = self.edge_for(c, r)
-        for t in self.piece(sig):
+        square = square_piece(sig) if (c, r) in self.square else None
+        for t in square or self.piece(sig):
             mat, cols = t['m'], t['c']
             zs = [p[2] for p in t['p']]
             flat = max(zs) - min(zs) < 0.01
@@ -599,7 +685,7 @@ class Hideaway:
                 mat = edge[0]
                 uv = [bilinear(edge[1], p[0], p[1]) for p in t['p']]
             elif mat in BASE_FLOORS and max(zs) < 1.0:
-                mat = self.paint_at(c, r, o)
+                mat = WALL_EDGES[self.walls] if slope and self.walls in WALL_EDGES and self.grid[r][c] == '#' else self.paint_at(c, r, o)
                 world_uv = True
             elif flat and mat in TOP_FLOORS + BASE_FLOORS and top_paint and abs(o * STOREY + zs[0] - level * STOREY) < 0.5:
                 mat = top_paint
@@ -670,13 +756,31 @@ class Hideaway:
                 return RIM_WALLS[self.walls]
         return None
 
+    def lower(self, c, r, level):
+        return self.inside(c, r) and self.grid[r][c] != 'X' and self.L[r][c] < level
+
+    def higher(self, c, r, level):
+        if not self.inside(c, r):
+            return True
+        return self.grid[r][c] != 'X' and (self.grid[r][c] == '#' or self.L[r][c] > level)
+
     def add_rims(self, tiles):
+        flat = {}
+        for key, tris in tiles.items():
+            zs = [p[2] for t in tris for p in t['p']]
+            if zs and max(zs) - min(zs) < 0.01:
+                flat[key] = zs[0]
         for (c, r), tris in tiles.items():
-            if (c, r) in self.stamped or self.grid[r][c] != '.' or self.slope[r][c] or not tris:
+            top = self.grid[r][c] == '#' and self.walls in WALL_EDGES and (c, r) in flat and bool(self.paint[r][c])
+            if (c, r) in self.stamped or (self.grid[r][c] != '.' and not top) or (self.slope[r][c] and not top) or not tris:
                 continue
-            wall_tex = self.rim_texture(tris)
+            wall_tex = None if top else self.rim_texture(tris)
             own = self.paint[r][c]
             level = self.L[r][c]
+            if top:
+                source = lambda a, b, h=flat[(c, r)]: self.inside(a, b) and self.grid[b][a] != 'X' and not ((a, b) in flat and abs(flat[(a, b)] - h) < 0.5)
+            else:
+                source = lambda a, b, level=level: self.higher(a, b, level)
             z = min(p[2] for t in tris for p in t['p']) + RIM_LIFT
             col = tris[0]['c'][0]
             gx, gy = c * B.T, (self.h - r - 1) * B.T
@@ -692,6 +796,9 @@ class Hideaway:
                         and self.paint[nr][nc] in PATCH_EDGES and own != self.paint[nr][nc]:
                     sides[side] = PATCH_EDGES[self.paint[nr][nc]]
                     patch_of[side] = self.paint[nr][nc]
+                elif self.walls in WALL_EDGES and own != WALL_EDGES[self.walls] and source(nc, nr):
+                    sides[side] = PATCH_EDGES[WALL_EDGES[self.walls]]
+                    patch_of[side] = WALL_EDGES[self.walls]
             T_ = B.T
             inner = [(a, b) for a, b in (('W', 'S'), ('W', 'N'), ('E', 'S'), ('E', 'N'))
                      if a in patch_of and patch_of.get(b) == patch_of[a] and patch_of[a] in PATCH_INNER]
@@ -707,13 +814,13 @@ class Hideaway:
                     y0, y1 = (T_ - W, T_) if side == 'N' else (0, W)
                     quad = [(lo, y0), (hi, y0), (hi, y1), (lo, y1)]
                 if side == 'W':
-                    uv = lambda x, y: (x / W, (gy + y) / RIM_LENGTH)
+                    uv = lambda x, y: (inset(x / W), (gy + y) / RIM_LENGTH)
                 elif side == 'E':
-                    uv = lambda x, y: ((T_ - x) / W, (gy + y) / RIM_LENGTH)
+                    uv = lambda x, y: (inset((T_ - x) / W), (gy + y) / RIM_LENGTH)
                 elif side == 'N':
-                    uv = lambda x, y: ((T_ - y) / W, (gx + x) / RIM_LENGTH)
+                    uv = lambda x, y: (inset((T_ - y) / W), (gx + x) / RIM_LENGTH)
                 else:
-                    uv = lambda x, y: (y / W, (gx + x) / RIM_LENGTH)
+                    uv = lambda x, y: (inset(y / W), (gx + x) / RIM_LENGTH)
                 for a, b, d in ((0, 1, 2), (0, 2, 3)):
                     pts = [quad[a], quad[b], quad[d]]
                     tris.append({'m': tex, 'p': [[x, y, z] for x, y in pts], 'uv': [list(uv(x, y)) for x, y in pts],
@@ -724,24 +831,29 @@ class Hideaway:
                 xs = (0.0, 8.0) if a == 'W' else (T_ - 8.0, T_)
                 ys = (0.0, 8.0) if b == 'S' else (T_ - 8.0, T_)
                 quad = [(xs[0], ys[0]), (xs[1], ys[0]), (xs[1], ys[1]), (xs[0], ys[1])]
-                iuv = lambda x, y, cx=cx, cy=cy: (abs(x - cx) / 8.0, 1.0 - abs(y - cy) / 8.0)
+                iuv = lambda x, y, cx=cx, cy=cy: (inset(abs(x - cx) / 8.0), inset(1.0 - abs(y - cy) / 8.0))
                 for i0, i1, i2 in ((0, 1, 2), (0, 2, 3)):
                     pts = [quad[i0], quad[i1], quad[i2]]
                     tris.append({'m': PATCH_INNER[patch_of[a]], 'p': [[x, y, z] for x, y in pts], 'uv': [list(iuv(x, y)) for x, y in pts],
                                  'c': [list(col)] * 3, 'w': False})
+            wall_patch = WALL_EDGES.get(self.walls)
             for dx, dy in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
                 nc, nr = c + dx, r + dy
-                if not self.inside(nc, nr) or self.grid[nr][nc] != '.' or self.L[nr][nc] != level or self.slope[nr][nc]:
+                if wall_patch and source(nc, nr):
+                    patch = wall_patch
+                elif not self.inside(nc, nr) or self.grid[nr][nc] != '.' or self.L[nr][nc] != level or self.slope[nr][nc]:
                     continue
-                patch = self.paint[nr][nc]
+                else:
+                    patch = self.paint[nr][nc]
                 if patch not in PATCH_CORNERS or own == patch:
                     continue
-                if any(self.inside(a, b) and self.paint[b][a] == patch for a, b in ((nc, r), (c, nr))):
+                if any((self.inside(a, b) and self.paint[b][a] == patch) or (patch == wall_patch and source(a, b))
+                       for a, b in ((nc, r), (c, nr))):
                     continue
                 xs = (8.0, 16.0) if dx > 0 else (0.0, 8.0)
                 ys = (0.0, 8.0) if dy > 0 else (8.0, 16.0)
                 quad = [(xs[0], ys[0]), (xs[1], ys[0]), (xs[1], ys[1]), (xs[0], ys[1])]
-                cuv = lambda x, y, dx=dx, dy=dy: (((16 - x) if dx > 0 else x) / 8.0, 1.0 - (y if dy > 0 else (16 - y)) / 8.0)
+                cuv = lambda x, y, dx=dx, dy=dy: (inset(((16 - x) if dx > 0 else x) / 8.0), inset(1.0 - (y if dy > 0 else (16 - y)) / 8.0))
                 for a, b, d in ((0, 1, 2), (0, 2, 3)):
                     pts = [quad[a], quad[b], quad[d]]
                     tris.append({'m': PATCH_CORNERS[patch], 'p': [[x, y, z] for x, y in pts], 'uv': [list(cuv(x, y)) for x, y in pts],

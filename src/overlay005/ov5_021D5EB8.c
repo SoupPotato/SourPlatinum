@@ -30,6 +30,8 @@
 #include "sys_task.h"
 #include "sys_task_manager.h"
 
+#define WEATHER_TASK_COUNT 32
+
 typedef struct UnkStruct_ov5_021D5EF8_t {
     UnkStruct_ov5_021D6594 *unk_00;
     int unk_04;
@@ -307,6 +309,7 @@ static void ov5_021D879C(SysTask *param0, void *param1);
 static void ov5_021D8948(SysTask *param0, void *param1);
 static void ov5_021D8D08(SysTask *param0, void *param1);
 static void ov5_021D8FF8(SysTask *param0, void *param1);
+static void Weather_ColdMistTask(SysTask *param0, void *param1);
 static void ov5_021D9464(SysTask *param0, void *param1);
 static void ov5_021D97E8(SysTask *param0, void *param1);
 static void ov5_021D9FF8(SysTask *param0, void *param1);
@@ -403,7 +406,7 @@ void ov5_021D5F24(UnkStruct_ov5_021D5EF8 *param0, int param1)
     BOOL v0;
 
     GF_ASSERT(param0->unk_0C == 6);
-    GF_ASSERT(param1 < 31);
+    GF_ASSERT(param1 < WEATHER_TASK_COUNT);
 
     if (param0->unk_04 == param1) {
         return;
@@ -425,7 +428,7 @@ BOOL ov5_021D5F7C(UnkStruct_ov5_021D5EF8 *param0, int param1)
 {
     int v0;
 
-    GF_ASSERT(param1 < 31);
+    GF_ASSERT(param1 < WEATHER_TASK_COUNT);
 
     if (param0->unk_0C != 6) {
         param0->unk_10 = param1;
@@ -727,7 +730,7 @@ static const UnkStruct_ov5_021F8D90 Unk_ov5_021F8D90[11] = {
     { 0x3A, 0x3B, 0x3C }
 };
 
-static UnkStruct_ov5_021D69B8 Unk_ov5_02201D78[31] = {
+static UnkStruct_ov5_021D69B8 Unk_ov5_02201D78[WEATHER_TASK_COUNT] = {
     { 0xffff, 0xffff, sizeof(u32), NULL, NULL, 0x0, 0x0, NULL, ov5_021D7604 },
     { 0xffff, 0x5, sizeof(UnkStruct_ov5_021DAC68), NULL, NULL, 0x0, 0x0, NULL, ov5_021DAC68 },
     { 0x0, 0xffff, sizeof(UnkStruct_ov5_021D9984), NULL, NULL, 0x0, 0x0, NULL, ov5_021D7658 },
@@ -758,7 +761,8 @@ static UnkStruct_ov5_021D69B8 Unk_ov5_02201D78[31] = {
     { 0xffff, 0xffff, sizeof(UnkStruct_ov5_021D84D4), NULL, NULL, 0x0, 0x0, NULL, ov5_021DB40C },
     { 0xffff, 0xffff, sizeof(UnkStruct_ov5_021D84D4), NULL, NULL, 0x0, 0x0, NULL, ov5_021DB438 },
     { 0xffff, 0xffff, sizeof(UnkStruct_ov5_021D84D4), NULL, NULL, 0x0, 0x0, NULL, ov5_021DB460 },
-    { 0xffff, 0xffff, sizeof(UnkStruct_ov5_021D84D4), NULL, NULL, 0x0, 0x0, NULL, ov5_021DB48C }
+    { 0xffff, 0xffff, sizeof(UnkStruct_ov5_021D84D4), NULL, NULL, 0x0, 0x0, NULL, ov5_021DB48C },
+    { 0x1, 0xffff, sizeof(UnkStruct_ov5_021D9984), NULL, NULL, 0x0, 0x0, NULL, Weather_ColdMistTask }
 };
 
 static void ov5_021D61D0(UnkStruct_ov5_021D61D0 *param0)
@@ -877,7 +881,7 @@ void ov5_021D63A4(UnkStruct_ov5_021D6594 **param0)
     int v0;
 
     if (*param0 != NULL) {
-        for (v0 = 0; v0 < 31; v0++) {
+        for (v0 = 0; v0 < WEATHER_TASK_COUNT; v0++) {
             ov5_021D68B8(*param0, v0);
         }
 
@@ -946,7 +950,7 @@ int ov5_021D64D0(UnkStruct_ov5_021D6594 *param0, int param1)
 {
     UnkStruct_ov5_021D69B8 *v0;
 
-    if (param1 >= 31) {
+    if (param1 >= WEATHER_TASK_COUNT) {
         return 0;
     }
 
@@ -3484,6 +3488,94 @@ static void ov5_021D8FF8(SysTask *param0, void *param1)
         ov5_021D700C(v0);
         v5->unk_B4[2] = (v5->unk_B4[2] + 12) % 256;
         G2_SetBG2Offset(v5->unk_B4[2] * 2, -v5->unk_B4[2]);
+    }
+}
+
+static void Weather_SpawnNoSnow(UnkStruct_ov5_021DB4B8 *param0, int param1)
+{
+}
+
+static void Weather_ColdMistTask(SysTask *param0, void *param1)
+{
+    UnkStruct_ov5_021DB4B8 *v0 = (UnkStruct_ov5_021DB4B8 *)param1;
+    UnkStruct_ov5_021D9984 *v5 = (UnkStruct_ov5_021D9984 *)v0->unk_B98;
+    int v6;
+    int v7;
+
+    switch (v0->unk_BA2) {
+    case 0:
+        ov5_021D7210(&v5->unk_00, v0, 1, 30, 6, 3, -5, 2, 1, Weather_SpawnNoSnow);
+        ov5_021D7308(&v5->unk_4C, &v5->unk_1C, v0->unk_00->fieldSystem->fogMan, 3, 0x6F6F + -0x200, GX_RGB(24, 24, 24), 2, v0->unk_BA4);
+        v5->unk_B4[0] = 8;
+        v5->unk_B4[1] = 0;
+        v0->unk_BA2 = 1;
+        break;
+    case 1:
+        v6 = ov5_021D7244(&v5->unk_00);
+
+        if (v5->unk_B4[0] > 0) {
+            v5->unk_B4[0]--;
+        } else {
+            v7 = ov5_021D735C(&v5->unk_4C, &v5->unk_1C, v0->unk_BA4);
+
+            if ((v7 == 1) && (v6 == 3)) {
+                v0->unk_BA2 = 3;
+            }
+        }
+        break;
+    case 2:
+        ov5_021D7210(&v5->unk_00, v0, 6, 3, 6, 3, -5, 2, 1, Weather_SpawnNoSnow);
+
+        if (v0->unk_BA4 != 0) {
+            v5->unk_1C.unk_00 = v0->unk_00->fieldSystem->fogMan;
+            ov5_021D7384(v5->unk_1C.unk_00, 3, 0x6F6F + -0x200, GX_RGB(24, 24, 24));
+            ov5_021D74D4(&v5->unk_1C);
+        }
+
+        v5->unk_B4[1] = 0;
+        v0->unk_BA2 = 3;
+        break;
+    case 3:
+        if (v0->unk_BA6 == 5) {
+            ov5_021D7238(&v5->unk_00, 0, 30, 5, -3);
+
+            if (v0->unk_BA4 != 0) {
+                ov5_021D749C(&v5->unk_1C, 1, 0);
+            }
+
+            v5->unk_B4[0] = 0;
+            v0->unk_BA2 = 4;
+        }
+        break;
+    case 4:
+        v6 = ov5_021D7244(&v5->unk_00);
+
+        if (v5->unk_B4[0] > 0) {
+            v5->unk_B4[0]--;
+        } else {
+            if (v0->unk_BA4 != 0) {
+                v7 = ov5_021D74B8(&v5->unk_1C);
+            } else {
+                v7 = 1;
+            }
+
+            if ((v7 == 1) && (v6 == 3)) {
+                v0->unk_BA2 = 5;
+            }
+        }
+        break;
+    case 5:
+        if (v0->unk_BA4 != 0) {
+            FogManager_ApplyParameters(v5->unk_1C.unk_00, FOG_PARAMETER_ENABLED, FALSE, GX_FOGBLEND_COLOR_ALPHA, GX_FOGSLOPE_0x8000, 0);
+        }
+
+        {
+            UnkStruct_ov5_021D69B8 *v8 = v0->unk_04;
+            ov5_021D69B8(v8);
+        }
+        break;
+    default:
+        break;
     }
 }
 

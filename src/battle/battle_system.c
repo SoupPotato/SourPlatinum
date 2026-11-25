@@ -70,6 +70,7 @@
 #include "trainer_info.h"
 #include "tv_segment.h"
 #include "unk_0202F1D4.h"
+#include "data/custom_battle_backgrounds.h"
 
 static void BattleMessage_CheckSide(BattleSystem *battleSys, BattleMessage *battleMsg);
 static void BattleMessage_FillFormatBuffers(BattleSystem *battleSys, BattleMessage *battleMsg);
@@ -824,6 +825,20 @@ int BattleSystem_GetBackgroundTimeOffset(BattleSystem *battleSys)
         break;
     default:
         offset = 0;
+
+        if (battleSys->background >= CUSTOM_BATTLE_BACKGROUND_FIRST) {
+            switch (battleSys->time) {
+            case TIMEOFDAY_TWILIGHT:
+                offset = 1;
+                break;
+            case TIMEOFDAY_NIGHT:
+            case TIMEOFDAY_LATE_NIGHT:
+                offset = 2;
+                break;
+            default:
+                break;
+            }
+        }
         break;
     }
 

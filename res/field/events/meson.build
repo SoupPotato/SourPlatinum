@@ -548,6 +548,7 @@ events_files = files(
     'events_grand_underground_volcanic_cave_bottom_right.json',
     'events_grand_underground_volcanic_cave_top_left.json',
     'events_grand_underground_volcanic_cave_top_right.json',
+    'events_grand_underground_icy_cave_top_left.json',
 )
 
 events_headers = []

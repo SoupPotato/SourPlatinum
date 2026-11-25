@@ -61,9 +61,11 @@
 typedef struct HideawayTerrain {
     u16 mapHeaderID;
     u16 terrain;
+    u16 waterBackground;
 } HideawayTerrain;
 
 #include "data/underground_hideaway_terrain.h"
+#include "data/custom_battle_backgrounds.h"
 
 static int CalcTerrain(const FieldSystem *fieldSystem, enum BattleBackground background);
 static void SetBackgroundAndTerrain(FieldBattleDTO *dto, const FieldSystem *fieldSystem);
@@ -492,8 +494,8 @@ static int CalcTerrain(const FieldSystem *fieldSystem, enum BattleBackground bac
         return TERRAIN_WATER;
     }
 
-    if (background < NELEMS(sTerrainForBackground)) {
-        return sTerrainForBackground[background];
+    if (BattleBackground_Source(background) < NELEMS(sTerrainForBackground)) {
+        return sTerrainForBackground[BattleBackground_Source(background)];
     }
 
     GF_ASSERT(FALSE);
@@ -506,6 +508,12 @@ static void SetBackgroundAndTerrain(FieldBattleDTO *dto, const FieldSystem *fiel
     dto->background = MapHeader_GetBattleBG(fieldSystem->location->mapHeaderID);
     if (player->playerState == PLAYER_AVATAR_SURFING) {
         dto->background = BACKGROUND_WATER;
+
+        for (int i = 0; i < NELEMS(sHideawayTerrains); i++) {
+            if (sHideawayTerrains[i].mapHeaderID == fieldSystem->location->mapHeaderID) {
+                dto->background = sHideawayTerrains[i].waterBackground;
+            }
+        }
     }
 
     dto->terrain = CalcTerrain(fieldSystem, dto->background);

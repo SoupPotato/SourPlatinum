@@ -201,14 +201,18 @@ def main():
     backgrounds = [l.strip() for l in open(os.path.join(ROOT, 'generated', 'battle_backgrounds.txt')) if l.strip() and not l.strip().endswith('_MAX')]
     w, h, entries = nscr(files[2])
     index = {'backgrounds': {}, 'terrains': {}}
+    customs = {'BACKGROUND_' + c['name']: c['source'] for c in json.load(open(os.path.join(HERE, 'custom_battle_backgrounds', 'backgrounds.json')))} if os.path.exists(os.path.join(HERE, 'custom_battle_backgrounds', 'backgrounds.json')) else {}
+    first_custom = backgrounds.index('BACKGROUND_BATTLE_HALL') + 1
     for b, name in enumerate(backgrounds):
+        tile_b = backgrounds.index('BACKGROUND_' + customs[name]) if name in customs else b
+        pal_base = 342 + (b - first_custom) * 4 if name in customs else 172 + b * 3
         try:
-            tiles, bpp = ncgr(files[3 + b])
+            tiles, bpp = ncgr(files[3 + tile_b])
         except Exception:
             continue
         for t, tname in enumerate(TIMES):
             try:
-                pal = nclr(files[172 + b * 3 + t])
+                pal = nclr(files[pal_base + t])
             except Exception:
                 continue
             fn = 'bg_%s_%s.png' % (name, tname)

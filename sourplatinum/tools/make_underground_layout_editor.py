@@ -26,6 +26,28 @@ if os.path.exists(ASSETS + 'installed_hideaways.json'):
     for name, h in json.load(open(ASSETS + 'installed_hideaways.json'))['hideaways'].items():
         rooms[name] = {'header': h.get('header'), 'biome': h.get('biome'),
                        'exits': sorted({e['facing'] for e in h.get('exits', [])}, key='NESW'.index)}
+FRONT_TO_DOOR = {(0, 1): 'N', (0, -1): 'S', (1, 0): 'W', (-1, 0): 'E'}
+for fn in sorted(os.listdir(ASSETS + 'hideaways')) if os.path.isdir(ASSETS + 'hideaways') else []:
+    if not fn.endswith('.json'):
+        continue
+    data = json.load(open(ASSETS + 'hideaways/' + fn))
+    name = data.get('name') or fn[:-5]
+    if name in rooms:
+        continue
+    tiles = data['tiles']
+    exits = set()
+    for r, row in enumerate(tiles):
+        for c, ch in enumerate(row):
+            if ch != 'X':
+                continue
+            for (fx, fy), facing in FRONT_TO_DOOR.items():
+                if 0 <= r + fy < len(tiles) and 0 <= c + fx < len(row) and tiles[r + fy][c + fx] == '.':
+                    exits.add(facing)
+                    break
+    header = (data.get('header') or '').strip().upper() or re.sub(r'[^A-Z0-9]+', '_', name.upper()).strip('_')
+    if not header.startswith('MAP_HEADER_'):
+        header = 'MAP_HEADER_GRAND_UNDERGROUND_' + header
+    rooms[name] = {'header': header, 'biome': data.get('biome'), 'exits': sorted(exits, key='NESW'.index), 'installed': False}
 
 SMALL_ICON_AT = {'grassland': (10, 26), 'dazzling': (34, 26), 'fountainspring': (58, 26), 'rocky': (10, 49), 'swampy': (34, 49),
                  'icy': (58, 49), 'whiteout': (10, 72), 'volcanic': (34, 72), 'spacious': (58, 72), 'riverbank': (10, 100),
@@ -389,7 +411,7 @@ function renderLinks() {
   let html = '<h2>Row ' + z + ', column ' + x + ' &middot; ' + (grid[z][x] === HIDEAWAY ? 'Big hideaway' : 'Small hideaway (' + label(grid[z][x]) + ')') + '</h2>';
   html += '<div class="row"><span>Hideaway room</span><select id="roomSel"><option value="">None (doors stay shut)</option>';
   for (const [name, room] of Object.entries(ROOMS)) {
-    html += '<option value="' + name + '"' + (link.room === name ? ' selected' : '') + (room.header ? '' : ' disabled') + '>' + name + (room.header ? '' : ' (not in the game yet)') + '</option>';
+    html += '<option value="' + name + '"' + (link.room === name ? ' selected' : '') + (room.header ? '' : ' disabled') + '>' + name + (room.header ? (room.installed === false ? ' (not installed yet)' : '') : ' (not in the game yet)') + '</option>';
   }
   html += '</select></div>';
   if (!doors.length) html += '<p class="warn">No tunnels run into this square, so it has no doors.</p>';

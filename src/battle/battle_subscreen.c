@@ -51,6 +51,7 @@
 #include "unk_0208C098.h"
 
 #include "res/text/bank/battle_strings.h"
+#include "data/custom_battle_backgrounds.h"
 
 static void *BattleSubscreen_Alloc(void);
 static void BattleSubscreen_OpenActionMenu(BattleSubscreen *btlSubscreen, int unused1, int unused2);
@@ -877,7 +878,7 @@ void *BattleSubscreen_New(NARC *unused1, NARC *unused2, BattleSystem *battleSys,
     }
 
     PaletteData *pltData = BattleSystem_GetPaletteData(battleSys);
-    int bg = BattleSystem_GetBackground(battleSys);
+    int bg = BattleBackground_Source(BattleSystem_GetBackground(battleSys));
 
     if (bg >= NELEMS(sSubscreenBgPlttIndices)) {
         bg = 0;
@@ -911,7 +912,7 @@ void *BattleSubscreen_New(NARC *unused1, NARC *unused2, BattleSystem *battleSys,
     PaletteData_LoadBufferFromFileStart(pltData, NARC_INDEX_BATTLE__GRAPHIC__PL_BATT_BG, narcMemberIdx, HEAP_ID_BATTLE, PLTTBUF_SUB_BG, 0, PLTT_DEST(0));
 
     if (sSubscreenBgPlttIndices[bg].bgPlttIndex != 0xffff) {
-        PaletteData_LoadBufferFromFileStart(pltData, NARC_INDEX_BATTLE__GRAPHIC__PL_BATT_BG, sSubscreenBgPlttIndices[bg].bgPlttIndex, HEAP_ID_BATTLE, PLTTBUF_SUB_BG, PALETTE_SIZE_BYTES, PLTT_DEST(0));
+        PaletteData_LoadBufferFromFileStart(pltData, NARC_INDEX_BATTLE__GRAPHIC__PL_BATT_BG, BattleBackground_SubscreenPaletteNarcIndex(BattleSystem_GetBackground(battleSys), sSubscreenBgPlttIndices[bg].bgPlttIndex), HEAP_ID_BATTLE, PLTTBUF_SUB_BG, PALETTE_SIZE_BYTES, PLTT_DEST(0));
     }
 
     u16 *unfadedPltBuf = PaletteData_GetUnfadedBuffer(pltData, 1);
