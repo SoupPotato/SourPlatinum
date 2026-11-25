@@ -180,7 +180,8 @@ def stretch(tris, axis, n):
     return out
 
 
-MODEL_LIMIT = 0x15000
+MODEL_LIMIT = 0x16000
+WELD_ONLY = None
 
 
 def bank_uvs(pts, gx, gy):
@@ -323,6 +324,64 @@ def square_piece(sig):
 
 def inset(u, texels=8):
     return (0.5 + u * (texels - 1)) / texels
+
+
+def weld_faces(faces, only=None):
+    cell = 8.0
+    grid = {}
+    for mat, pts, uvs, cols in faces:
+        for p in pts:
+            key = (round(p[0], 3), round(p[1], 3), round(p[2], 3))
+            grid.setdefault((int(math.floor(p[0] / cell)), int(math.floor(p[1] / cell))), set()).add(key)
+    out = []
+    for mat, pts, uvs, cols in faces:
+        if only is not None and not only(mat):
+            out.append((mat, pts, uvs, cols))
+            continue
+        poly = []
+        added = False
+        n = len(pts)
+        for k in range(n):
+            a, b = pts[k], pts[(k + 1) % n]
+            poly.append((tuple(a), tuple(uvs[k]), tuple(cols[k])))
+            d = [b[i] - a[i] for i in range(3)]
+            l2 = sum(v * v for v in d)
+            if l2 < 1e-6:
+                continue
+            found = []
+            for gx in range(int(math.floor(min(a[0], b[0]) / cell)) - 1, int(math.floor(max(a[0], b[0]) / cell)) + 2):
+                for gy in range(int(math.floor(min(a[1], b[1]) / cell)) - 1, int(math.floor(max(a[1], b[1]) / cell)) + 2):
+                    for v in grid.get((gx, gy), ()):
+                        t = sum((v[i] - a[i]) * d[i] for i in range(3)) / l2
+                        if t <= 1e-3 or t >= 1 - 1e-3:
+                            continue
+                        if sum((a[i] + d[i] * t - v[i]) ** 2 for i in range(3)) < 0.0025:
+                            found.append((t, v))
+            for t, v in sorted(set(found)):
+                uv = tuple(uvs[k][i] + (uvs[(k + 1) % n][i] - uvs[k][i]) * t for i in range(2))
+                col = tuple(cols[k][i] + (cols[(k + 1) % n][i] - cols[k][i]) * t for i in range(3))
+                poly.append((v, uv, col))
+                added = True
+        if not added:
+            out.append((mat, pts, uvs, cols))
+            continue
+        m = len(poly)
+        corner = {tuple(p) for p in pts}
+        origin = next((k for k in range(m) if poly[k][0] in corner and poly[(k + 1) % m][0] in corner
+                       and poly[(k - 1) % m][0] in corner), None)
+        if origin is not None:
+            ring = poly[origin:] + poly[:origin]
+            for k in range(1, m - 1):
+                out.append((mat, [ring[0][0], ring[k][0], ring[k + 1][0]], [ring[0][1], ring[k][1], ring[k + 1][1]],
+                            [ring[0][2], ring[k][2], ring[k + 1][2]]))
+            continue
+        c = tuple(sum(p[0][i] for p in poly) / m for i in range(3))
+        cu = tuple(sum(p[1][i] for p in poly) / m for i in range(2))
+        cc = tuple(sum(p[2][i] for p in poly) / m for i in range(3))
+        for k in range(m):
+            p, q = poly[k], poly[(k + 1) % m]
+            out.append((mat, [c, p[0], q[0]], [cu, p[1], q[1]], [cc, p[2], q[2]]))
+    return out
 
 
 def plain_floor(tris):
@@ -956,6 +1015,8 @@ class Hideaway:
         for my in range(self.h // 32):
             for mx in range(self.w // 32):
                 maps.setdefault((mx, my), Faces('%s_%d_%d' % (self.name, mx, my)))
+        for holder in maps.values():
+            holder.faces = weld_faces(holder.faces, WELD_ONLY)
         for o in self.objects:
             mesh = object_mesh(o['key'])
             if mesh is None:
