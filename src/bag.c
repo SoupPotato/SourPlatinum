@@ -20,6 +20,8 @@
 
 static u32 Bag_GetPocketForItem(Bag *bag, u16 item, BagItem **outPocket, u32 *outMax, enum HeapID heapID);
 
+static u8 sItemPocketCache[MAX_ITEMS];
+
 int Bag_SaveSize(void)
 {
     return sizeof(Bag);
@@ -55,7 +57,17 @@ void Bag_RegisterItem(Bag *bag, u32 item)
 
 static u32 Bag_GetPocketForItem(Bag *bag, u16 item, BagItem **outPocket, u32 *outMax, enum HeapID heapID)
 {
-    u32 pocket = Item_LoadParam(item, ITEM_PARAM_FIELD_POCKET, heapID);
+    u32 pocket;
+
+    if (item < MAX_ITEMS && sItemPocketCache[item] != 0) {
+        pocket = sItemPocketCache[item] - 1;
+    } else {
+        pocket = Item_LoadParam(item, ITEM_PARAM_FIELD_POCKET, heapID);
+
+        if (item < MAX_ITEMS) {
+            sItemPocketCache[item] = pocket + 1;
+        }
+    }
 
     switch (pocket) {
     case POCKET_KEY_ITEMS:

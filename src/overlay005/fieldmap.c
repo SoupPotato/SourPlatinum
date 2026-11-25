@@ -74,6 +74,7 @@
 #include "render_oam.h"
 #include "savedata_misc.h"
 #include "screen_fade.h"
+#include "frame_profile.h"
 #include "script_manager.h"
 #include "system.h"
 #include "unk_0202419C.h"
@@ -680,6 +681,7 @@ void ov5_021D15E8(void)
 static void ov5_021D15F4(FieldSystem *fieldSystem)
 {
     MtxFx44 v0, v1;
+    FPROF_BEGIN();
 
     G3_ResetG3X();
 
@@ -693,14 +695,18 @@ static void ov5_021D15F4(FieldSystem *fieldSystem)
         Camera_ComputeViewMatrix();
     }
 
+    FPROF_NEXT(0);
     PokeRadar_ClearIfAllOutOfView(fieldSystem);
+    FPROF_NEXT(1);
     LandDataManager_RenderLoadedMaps(fieldSystem->landDataMan, fieldSystem->areaModelAttrs);
+    FPROF_NEXT(2);
 
     if (FieldMap_InDistortionWorld(fieldSystem) == TRUE) {
         DistWorld_RenderInactiveFloor(fieldSystem);
     }
 
     MapPropManager_Render2(fieldSystem->mapPropManager, fieldSystem->areaDataManager);
+    FPROF_NEXT(3);
 
     {
         const MtxFx44 *v2;
@@ -715,7 +721,9 @@ static void ov5_021D15F4(FieldSystem *fieldSystem)
     }
 
     FieldEffectManager_Render(fieldSystem->fieldEffMan);
+    FPROF_NEXT(4);
     BillboardLists_Draw();
+    FPROF_NEXT(5);
 
     if (FieldMap_InDistortionWorld(fieldSystem) == TRUE) {
         DistWorld_ApplyGiratinaSpritePalette(fieldSystem);
@@ -728,6 +736,7 @@ static void ov5_021D15F4(FieldSystem *fieldSystem)
 
     ov5_021D1B18(fieldSystem->unk_04->unk_04);
     G3_RequestSwapBuffers(GX_SORTMODE_AUTO, gBufferMode);
+    FPROF_END(6);
 }
 
 void ov5_021D16F4(FieldSystem *fieldSystem, BOOL param1)

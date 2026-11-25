@@ -1305,8 +1305,6 @@ def write_imd(block, path, materials=None, texture_paths=None):
                         % (i, i, nvert, ntri + nquad, ntri, nquad, prims))
         disp_xml.append('        <display index="%d" material="%d" polygon="%d" priority="0"/>' % (i, i, i))
     n = len(used)
-    lo = [v / 64.0 for v in lo]
-    hi = [v / 64.0 for v in hi]
     big = max([abs(v) for v in lo + hi] + [hi[a] - lo[a] for a in range(3)])
     bscale = 0
     while big / (2.0 ** bscale) > 7.9:

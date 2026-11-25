@@ -20,6 +20,7 @@
 
 #include "comm_manager.h"
 #include "easy3d.h"
+#include "frame_profile.h"
 #include "heap.h"
 #include "map_matrix.h"
 #include "narc.h"
@@ -1202,6 +1203,72 @@ static void LandDataManager_QueueLazyLoadNextMapPair(const int trackedTargetMapM
     }
 }
 
+static BOOL LandDataManager_IsMapModelVisible(const NNSG3dRenderObj *renderObj, const VecFx32 *position)
+{
+    const NNSG3dResMdlInfo *info = NNS_G3dGetMdlInfo(renderObj->resMdl);
+
+    if (FPROF_NO_CULL()) {
+        return TRUE;
+    }
+
+    fx32 size[3] = {
+        FX_Mul(info->boxW, info->boxPosScale),
+        FX_Mul(info->boxH, info->boxPosScale),
+        FX_Mul(info->boxD, info->boxPosScale),
+    };
+
+    // Models made with other tools can store a wrong box, so only trust one that is at least half a map block wide
+    if (size[0] < 256 * FX32_ONE || size[2] < 256 * FX32_ONE) {
+        return TRUE;
+    }
+
+    const MtxFx43 *camera = NNS_G3dGlbGetCameraMtx();
+    const MtxFx44 *proj = NNS_G3dGlbGetProjectionMtx();
+    fx32 min[3] = {
+        position->x + FX_Mul(info->boxX, info->boxPosScale),
+        position->y + FX_Mul(info->boxY, info->boxPosScale),
+        position->z + FX_Mul(info->boxZ, info->boxPosScale),
+    };
+    u32 allOutside = 0x3F;
+
+    for (int corner = 0; corner < 8; corner++) {
+        VecFx32 world = {
+            min[0] + ((corner & 1) ? size[0] : 0),
+            min[1] + ((corner & 2) ? size[1] : 0),
+            min[2] + ((corner & 4) ? size[2] : 0),
+        };
+        VecFx32 view;
+
+        MTX_MultVec43(&world, camera, &view);
+
+        fx32 clipX = FX_Mul(view.x, proj->_00) + FX_Mul(view.y, proj->_10) + FX_Mul(view.z, proj->_20) + proj->_30;
+        fx32 clipY = FX_Mul(view.x, proj->_01) + FX_Mul(view.y, proj->_11) + FX_Mul(view.z, proj->_21) + proj->_31;
+        fx32 clipZ = FX_Mul(view.x, proj->_02) + FX_Mul(view.y, proj->_12) + FX_Mul(view.z, proj->_22) + proj->_32;
+        fx32 clipW = FX_Mul(view.x, proj->_03) + FX_Mul(view.y, proj->_13) + FX_Mul(view.z, proj->_23) + proj->_33;
+
+        if (clipW <= 0) {
+            return TRUE;
+        }
+
+        fx32 margin = clipW + (clipW >> 2);
+        u32 code = 0;
+
+        code |= clipX < -margin ? 0x01 : 0;
+        code |= clipX > margin ? 0x02 : 0;
+        code |= clipY < -margin ? 0x04 : 0;
+        code |= clipY > margin ? 0x08 : 0;
+        code |= clipZ < -margin ? 0x10 : 0;
+        code |= clipZ > margin ? 0x20 : 0;
+        allOutside &= code;
+
+        if (allOutside == 0) {
+            return TRUE;
+        }
+    }
+
+    return FALSE;
+}
+
 static void LandDataManager_RenderLoadedMap(const u8 index, const LandDataManager *landDataMan, ModelAttributes *const modelAttrs)
 {
     VecFx32 position = { 0, 0, 0 };
@@ -1216,7 +1283,11 @@ static void LandDataManager_RenderLoadedMap(const u8 index, const LandDataManage
         VecFx32 scale = { FX32_ONE, FX32_ONE, FX32_ONE };
         MtxFx33 rotationMatrix = { FX32_ONE, 0, 0, 0, FX32_ONE, 0, 0, 0, FX32_ONE };
 
-        Easy3D_DrawRenderObj(&landDataMan->loadedMaps[index]->mapRenderObj, &position, &rotationMatrix, &scale);
+        if (LandDataManager_IsMapModelVisible(&landDataMan->loadedMaps[index]->mapRenderObj, &position)) {
+            Easy3D_DrawRenderObj(&landDataMan->loadedMaps[index]->mapRenderObj, &position, &rotationMatrix, &scale);
+        } else {
+            FPROF_COUNT(7);
+        }
     }
 
     if (landDataMan->loadedMaps[index]->valid == TRUE && landDataMan->loadedMaps[index]->mapPropManager != NULL) {

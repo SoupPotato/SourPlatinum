@@ -83,7 +83,46 @@ void Party_ResetMonMoveSlot(Party *party, int partySlot, int moveSlot, u16 moveI
 
 // In many of the functions below, C99-style iterator declaration doesn't match
 
+static u32 Party_Fingerprint(const Party *party)
+{
+    int partyCount = Party_GetCurrentCount(party);
+    u32 hash = 0x811C9DC5 ^ partyCount;
+
+    for (int i = 0; i < partyCount; i++) {
+        const u32 *words = (const u32 *)Party_GetPokemonBySlotIndex(party, i);
+
+        for (u32 k = 0; k < sizeof(Pokemon) / sizeof(u32); k++) {
+            hash = (hash ^ words[k]) * 0x01000193;
+        }
+    }
+
+    return hash;
+}
+
+static struct {
+    BOOL valid;
+    u32 key;
+    u16 moveID;
+    int result;
+} sMoveCache;
+
+static int Party_FindMonWithMove(Party *party, u16 moveID);
+
 int Party_HasMonWithMove(Party *party, u16 moveID)
+{
+    u32 key = Party_Fingerprint(party);
+
+    if (!sMoveCache.valid || sMoveCache.key != key || sMoveCache.moveID != moveID) {
+        sMoveCache.result = Party_FindMonWithMove(party, moveID);
+        sMoveCache.key = key;
+        sMoveCache.moveID = moveID;
+        sMoveCache.valid = TRUE;
+    }
+
+    return sMoveCache.result;
+}
+
+static int Party_FindMonWithMove(Party *party, u16 moveID)
 {
     int i;
     int partyCount = Party_GetCurrentCount(party);
@@ -154,9 +193,23 @@ Pokemon *Party_FindFirstHatchedMon(const Party *party)
     return NULL;
 }
 
+static struct {
+    BOOL valid;
+    u32 key;
+    BOOL result;
+} sTwoAliveCache;
+
 BOOL Party_HasTwoAliveMons(const Party *party)
 {
-    return Party_AliveMonsCount(party) >= 2;
+    u32 key = Party_Fingerprint(party);
+
+    if (!sTwoAliveCache.valid || sTwoAliveCache.key != key) {
+        sTwoAliveCache.result = Party_AliveMonsCount(party) >= 2;
+        sTwoAliveCache.key = key;
+        sTwoAliveCache.valid = TRUE;
+    }
+
+    return sTwoAliveCache.result;
 }
 
 void Party_GiveChampionRibbons(Party *party)

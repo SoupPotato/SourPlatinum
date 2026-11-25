@@ -2,6 +2,7 @@
 
 #include "billboard_vram_transfer.h"
 #include "easy3d.h"
+#include "frame_profile.h"
 #include "heap.h"
 
 enum BillboardAnimStatus {
@@ -236,6 +237,25 @@ static BillboardList *FindFirstFreeBillboardList(void)
     return NULL;
 }
 
+static BOOL Billboard_IsOnScreen(const Billboard *billboard)
+{
+    fx32 scale = billboard->scale.x;
+
+    if (billboard->scale.y > scale) {
+        scale = billboard->scale.y;
+    }
+
+    if (scale < FX32_ONE) {
+        scale = FX32_ONE;
+    }
+
+    if (scale > 4 * FX32_ONE) {
+        return TRUE;
+    }
+
+    return Easy3D_IsSphereVisible(&billboard->pos, 48 * scale);
+}
+
 static void BillboardList_Draw(BillboardList *list)
 {
     MtxFx33 identityMatrix;
@@ -250,6 +270,11 @@ static void BillboardList_Draw(BillboardList *list)
         if (billboard->draw == TRUE) {
             if (billboard->callback != NULL) {
                 billboard->callback(billboard, billboard->callbackParam);
+            }
+
+            if (billboard->state == BILLBOARD_STATE_ACTIVE && !Billboard_IsOnScreen(billboard)) {
+                billboard = billboard->next;
+                continue;
             }
 
             Billboard_SetKeysAndBindModelSet(billboard);

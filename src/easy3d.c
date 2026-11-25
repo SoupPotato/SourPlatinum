@@ -6,6 +6,7 @@
 
 #include "constants/graphics.h"
 
+#include "frame_profile.h"
 #include "g3d_pipeline.h"
 #include "gx_layers.h"
 #include "system.h"
@@ -57,17 +58,116 @@ BOOL Easy3D_IsTextureUploadedToVRAM(NNSG3dResTex *texture)
         || (texture->tex4x4Info.flag & NNS_G3D_RESTEX4x4_LOADED);
 }
 
+static BOOL sViewCullingEnabled = FALSE;
+
+void Easy3D_SetViewCulling(BOOL enabled)
+{
+    sViewCullingEnabled = enabled;
+}
+
+BOOL Easy3D_IsSphereVisible(const VecFx32 *center, fx32 radius)
+{
+    if (FPROF_NO_CULL()) {
+        return TRUE;
+    }
+
+    const MtxFx43 *camera = NNS_G3dGlbGetCameraMtx();
+    const MtxFx44 *proj = NNS_G3dGlbGetProjectionMtx();
+    VecFx32 view;
+
+    MTX_MultVec43(center, camera, &view);
+
+    if (view.z > -radius) {
+        return TRUE;
+    }
+
+    fx32 clipX = FX_Mul(view.x, proj->_00) + FX_Mul(view.y, proj->_10) + FX_Mul(view.z, proj->_20) + proj->_30;
+    fx32 clipY = FX_Mul(view.x, proj->_01) + FX_Mul(view.y, proj->_11) + FX_Mul(view.z, proj->_21) + proj->_31;
+    fx32 clipW = FX_Mul(view.x, proj->_03) + FX_Mul(view.y, proj->_13) + FX_Mul(view.z, proj->_23) + proj->_33;
+
+    if (clipW <= 0) {
+        return TRUE;
+    }
+
+    fx32 scaleX = proj->_00 < 0 ? -proj->_00 : proj->_00;
+    fx32 scaleY = proj->_11 < 0 ? -proj->_11 : proj->_11;
+    fx32 marginX = clipW + (clipW >> 2) + FX_Mul(radius, scaleX);
+    fx32 marginY = clipW + (clipW >> 2) + FX_Mul(radius, scaleY);
+
+    return clipX >= -marginX && clipX <= marginX && clipY >= -marginY && clipY <= marginY;
+}
+
+static BOOL Easy3D_IsRenderObjVisible(const NNSG3dRenderObj *renderObj, const VecFx32 *pos, const VecFx32 *scale)
+{
+    const NNSG3dResMdlInfo *info = NNS_G3dGetMdlInfo(renderObj->resMdl);
+    fx32 w = FX_Mul(info->boxW, info->boxPosScale);
+    fx32 h = FX_Mul(info->boxH, info->boxPosScale);
+    fx32 d = FX_Mul(info->boxD, info->boxPosScale);
+
+    if (w <= 0 || h <= 0 || d <= 0) {
+        return TRUE;
+    }
+
+    fx32 cx = FX_Mul(info->boxX, info->boxPosScale) + (w >> 1);
+    fx32 cy = FX_Mul(info->boxY, info->boxPosScale) + (h >> 1);
+    fx32 cz = FX_Mul(info->boxZ, info->boxPosScale) + (d >> 1);
+    fx32 radius = (cx < 0 ? -cx : cx) + (cy < 0 ? -cy : cy) + (cz < 0 ? -cz : cz) + ((w + h + d) >> 1);
+    fx32 maxScale = scale->x;
+
+    if (scale->y > maxScale) {
+        maxScale = scale->y;
+    }
+
+    if (scale->z > maxScale) {
+        maxScale = scale->z;
+    }
+
+    if (maxScale < FX32_ONE) {
+        maxScale = FX32_ONE;
+    }
+
+    return Easy3D_IsSphereVisible(pos, FX_Mul(radius, maxScale) + 4 * FX32_ONE);
+}
+
 void Easy3D_DrawRenderObj(NNSG3dRenderObj *renderObj, const VecFx32 *pos, const MtxFx33 *rot, const VecFx32 *scale)
 {
+#if SP_DEBUG_PROFILE
+    u64 t0 = OS_GetTick();
+#endif
+    if (sViewCullingEnabled) {
+#if SP_DEBUG_PROFILE
+        gFrameProfile.drawTested++;
+#endif
+        BOOL visible = Easy3D_IsRenderObjVisible(renderObj, pos, scale);
+#if SP_DEBUG_PROFILE
+        gFrameProfile.testTicks += (u32)(OS_GetTick() - t0);
+#endif
+        if (!visible) {
+#if SP_DEBUG_PROFILE
+            gFrameProfile.drawCulled++;
+#endif
+            return;
+        }
+    }
+
     NNS_G3dGlbSetBaseTrans(pos);
     NNS_G3dGlbSetBaseRot(rot);
     NNS_G3dGlbSetBaseScale(scale);
     NNS_G3dGlbFlush();
     NNS_G3dDraw(renderObj);
+#if SP_DEBUG_PROFILE
+    if (sViewCullingEnabled) {
+        gFrameProfile.drawTicks += (u32)(OS_GetTick() - t0);
+    }
+#endif
 }
 
 void Easy3D_DrawRenderObjSimple(NNSG3dRenderObj *renderObj, const VecFx32 *pos, const MtxFx33 *rot, const VecFx32 *scale)
 {
+    if (sViewCullingEnabled && !Easy3D_IsRenderObjVisible(renderObj, pos, scale)) {
+        return;
+    }
+
     NNS_G3dGlbSetBaseTrans(pos);
     NNS_G3dGlbSetBaseRot(rot);
     NNS_G3dGlbSetBaseScale(scale);

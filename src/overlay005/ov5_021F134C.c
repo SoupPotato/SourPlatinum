@@ -284,7 +284,7 @@ static void ov5_021F1670(OverworldAnimManager *param0, void *param1)
         v1.y += (FX32_ONE * -4);
         v1.z += (FX32_ONE * 1);
 
-        Simple3D_DrawRenderObj(v4, &v1, &v2, &v3);
+        Simple3D_DrawRenderObjSimple(v4, &v1, &v2, &v3);
     }
 }
 
