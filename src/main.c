@@ -126,6 +126,8 @@ static void FrameProfile_End(void)
 #define PROFILE_APP_END()
 #endif
 
+static u32 sLastLogicVBlank = 0;
+
 void NitroMain(void)
 {
     InitSystem();
@@ -188,7 +190,17 @@ void NitroMain(void)
         CheckHeapCanary();
         HandleConsoleFold();
 
-        gSystem.logicTick = !gSystem.fps60 || (gSystem.vblankIsrCounter & 1) == 0;
+        if (!gSystem.fps60) {
+            gSystem.logicTick = TRUE;
+        } else if (!gSystem.logicTick || gSystem.vblankIsrCounter - sLastLogicVBlank >= 2) {
+            gSystem.logicTick = TRUE;
+        } else {
+            gSystem.logicTick = FALSE;
+        }
+
+        if (gSystem.logicTick) {
+            sLastLogicVBlank = gSystem.vblankIsrCounter;
+        }
 
         if (gSystem.logicTick) {
             ReadKeypadAndTouchpad();
@@ -212,7 +224,18 @@ void NitroMain(void)
                 PROFILE_APP_END();
             }
 
+#if SP_DEBUG_PROFILE
+            u64 profTasksStart = OS_GetTick();
+#endif
             SysTaskManager_ExecuteTasks(gSystem.mainTaskMgr);
+#if SP_DEBUG_PROFILE
+            {
+                u32 t = (u32)(OS_GetTick() - profTasksStart);
+                if (t > gFrameProfile.tasksMax) {
+                    gFrameProfile.tasksMax = t;
+                }
+            }
+#endif
 
             if (gSystem.logicTick) {
                 SysTaskManager_ExecuteTasks(gSystem.printTaskMgr);
@@ -258,15 +281,37 @@ void NitroMain(void)
             ExecScreenFade();
         }
 
+#if SP_DEBUG_PROFILE
+        u64 profCbStart = OS_GetTick();
+#endif
         if (gSystem.vblankCallback != NULL && (gSystem.logicTick || gSystem.vblankCallbackEveryTick)) {
             gSystem.vblankCallback(gSystem.vblankCallbackData);
         }
+#if SP_DEBUG_PROFILE
+        {
+            u32 t = (u32)(OS_GetTick() - profCbStart);
+            if (t > gFrameProfile.cbMax) {
+                gFrameProfile.cbMax = t;
+            }
+        }
+#endif
 
         if (gSystem.logicTick) {
             SoundSystem_Tick();
         }
 
+#if SP_DEBUG_PROFILE
+        u64 profPostStart = OS_GetTick();
+#endif
         SysTaskManager_ExecuteTasks(gSystem.postVBlankTaskMgr);
+#if SP_DEBUG_PROFILE
+        {
+            u32 t = (u32)(OS_GetTick() - profPostStart);
+            if (t > gFrameProfile.postMax) {
+                gFrameProfile.postMax = t;
+            }
+        }
+#endif
         PROFILE_END();
     }
 }

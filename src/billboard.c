@@ -268,7 +268,7 @@ static void BillboardList_Draw(BillboardList *list)
 
     while (billboard != &list->sentinelData) {
         if (billboard->draw == TRUE) {
-            if (billboard->callback != NULL) {
+            if (billboard->callback != NULL && !Easy3D_IsInterpolatedFrame()) {
                 billboard->callback(billboard, billboard->callbackParam);
             }
 
@@ -281,7 +281,7 @@ static void BillboardList_Draw(BillboardList *list)
 
             if (billboard->state == BILLBOARD_STATE_ACTIVE) {
                 UpdateTexPlttAddressesForCurrentFrame(billboard);
-            } else if (billboard->state == BILLBOARD_STATE_VRAM_TRANSFER) {
+            } else if (billboard->state == BILLBOARD_STATE_VRAM_TRANSFER && !Easy3D_IsInterpolatedFrame()) {
                 Billboard_TryRequestVRAMTransfer(billboard);
             }
 

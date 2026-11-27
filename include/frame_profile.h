@@ -27,6 +27,20 @@ typedef struct FrameProfile {
     u32 drawTested;
     u32 testTicks;
     u32 drawTicks;
+    u32 landTickMax;
+    u32 landTickTotal;
+    u32 appMax;
+    u32 tasksMax;
+    u32 cbMax;
+    u32 printMax;
+    u32 postMax;
+    u32 taskWorstTicks;
+    u32 taskWorstFn;
+    u32 subtaskMax[8];
+    u32 propBoxTicks;
+    u32 propApplyTicks;
+    u32 propDrawTicks;
+    u32 propCount;
 } FrameProfile;
 
 extern FrameProfile gFrameProfile;
@@ -34,7 +48,9 @@ extern FrameProfile gFrameProfile;
 #define FPROF_BEGIN()  u64 fprofStart = OS_GetTick()
 #define FPROF_END(idx) gFrameProfile.sections[idx] += (u32)(OS_GetTick() - fprofStart)
 #define FPROF_COUNT(idx) (gFrameProfile.sections[idx]++)
-#define FPROF_NO_CULL() (gFrameProfile.noCull)
+#define FPROF_NO_CULL() (gFrameProfile.noCull & 1)
+#define FPROF_SKIP_PROPS() (gFrameProfile.noCull & 2)
+#define FPROF_SKIP_MODELS() (gFrameProfile.noCull & 4)
 #define FPROF_NEXT(idx) \
     do {                \
         FPROF_END(idx); \
@@ -45,6 +61,8 @@ extern FrameProfile gFrameProfile;
 #define FPROF_END(idx)
 #define FPROF_COUNT(idx)
 #define FPROF_NO_CULL() 0
+#define FPROF_SKIP_PROPS() 0
+#define FPROF_SKIP_MODELS() 0
 #define FPROF_NEXT(idx)
 #endif
 

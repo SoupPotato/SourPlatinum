@@ -11,6 +11,7 @@
 #include "map_object.h"
 #include "overworld_anim_manager.h"
 #include "rtc.h"
+#include "frame_profile.h"
 #include "simple3d.h"
 #include "sys_task.h"
 #include "sys_task_manager.h"
@@ -284,6 +285,11 @@ static void ov5_021F1670(OverworldAnimManager *param0, void *param1)
         v1.y += (FX32_ONE * -4);
         v1.z += (FX32_ONE * 1);
 
+#if SP_DEBUG_PROFILE
+        if (FPROF_NO_CULL()) {
+            Simple3D_DrawRenderObj(v4, &v1, &v2, &v3);
+        } else
+#endif
         Simple3D_DrawRenderObjSimple(v4, &v1, &v2, &v3);
     }
 }

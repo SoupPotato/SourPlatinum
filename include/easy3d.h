@@ -12,6 +12,15 @@ BOOL Easy3D_IsTextureUploadedToVRAM(NNSG3dResTex *texture);
 void Easy3D_DrawRenderObj(NNSG3dRenderObj *renderObj, const VecFx32 *pos, const MtxFx33 *rot, const VecFx32 *scale);
 BOOL Easy3D_IsSphereVisible(const VecFx32 *center, fx32 radius);
 void Easy3D_SetViewCulling(BOOL enabled);
+
+enum Easy3DInterpolation {
+    EASY3D_INTERP_OFF = 0,
+    EASY3D_INTERP_RECORD,
+    EASY3D_INTERP_APPLY,
+};
+
+void Easy3D_SetInterpolation(int mode);
+BOOL Easy3D_IsInterpolatedFrame(void);
 void Easy3D_DrawRenderObjSimple(NNSG3dRenderObj *renderObj, const VecFx32 *pos, const MtxFx33 *rot, const VecFx32 *scale);
 void Easy3D_Init(const u8 heapID);
 void Easy3D_Shutdown(void);

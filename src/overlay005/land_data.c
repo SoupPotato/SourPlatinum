@@ -30,7 +30,7 @@
 
 #define MAP_LAZY_LOADER_SLOT_COUNT            2
 #define MAP_LAZY_LOADER_MANAGER_COUNT         2
-#define MAP_MODEL_LAZY_LOADER_DATA_CHUNK_SIZE 0xE000
+#define MAP_MODEL_LAZY_LOADER_DATA_CHUNK_SIZE 0x1000
 
 #define LAND_DATA_LOADER_ASSERT_MAP_MATRIX_INDEX(index, matrixWidth, matrixHeight) \
     if (index < 0 || index >= matrixWidth * matrixHeight) {                        \
@@ -1283,14 +1283,14 @@ static void LandDataManager_RenderLoadedMap(const u8 index, const LandDataManage
         VecFx32 scale = { FX32_ONE, FX32_ONE, FX32_ONE };
         MtxFx33 rotationMatrix = { FX32_ONE, 0, 0, 0, FX32_ONE, 0, 0, 0, FX32_ONE };
 
-        if (LandDataManager_IsMapModelVisible(&landDataMan->loadedMaps[index]->mapRenderObj, &position)) {
+        if (!FPROF_SKIP_MODELS() && LandDataManager_IsMapModelVisible(&landDataMan->loadedMaps[index]->mapRenderObj, &position)) {
             Easy3D_DrawRenderObj(&landDataMan->loadedMaps[index]->mapRenderObj, &position, &rotationMatrix, &scale);
         } else {
             FPROF_COUNT(7);
         }
     }
 
-    if (landDataMan->loadedMaps[index]->valid == TRUE && landDataMan->loadedMaps[index]->mapPropManager != NULL) {
+    if (!FPROF_SKIP_PROPS() && landDataMan->loadedMaps[index]->valid == TRUE && landDataMan->loadedMaps[index]->mapPropManager != NULL) {
         MapPropManager_Render(&position, landDataMan->areaDataMan, AreaDataManager_IsOutdoorsLighting(landDataMan->areaDataMan), modelAttrs, landDataMan->loadedMaps[index]->mapPropManager);
     }
 }
@@ -2041,7 +2041,11 @@ SysTask *LandDataManager_LazyLoadMapModel(NARC *landDataNARC, const int mapModel
     ctx->loadTaskRunning = loadTaskRunning;
     ctx->killLoadTask = FALSE;
 
-    return SysTask_Start(LandDataManager_LazyLoadMapModelTask, ctx, 1);
+    SysTask *loadTask = SysTask_Start(LandDataManager_LazyLoadMapModelTask, ctx, 1);
+
+    SysTask_SetTickDiv(loadTask, 1);
+
+    return loadTask;
 }
 
 NNSG3dResMdl *LandDataManager_LoadMapModel(NARC *landDataNARC, const int mapModelFileSize, NNSG3dRenderObj *mapRenderObj, NNSG3dResFileHeader **mapModelFile, NNSG3dResTex *mapTexture)

@@ -9,6 +9,7 @@
 #include "frame_profile.h"
 #include "g3d_pipeline.h"
 #include "gx_layers.h"
+#include "sourplatinum_config.h"
 #include "system.h"
 
 static void Easy3D_SetupEngine(void);
@@ -59,6 +60,127 @@ BOOL Easy3D_IsTextureUploadedToVRAM(NNSG3dResTex *texture)
 }
 
 static BOOL sViewCullingEnabled = FALSE;
+
+#if SP_OVERWORLD_60FPS
+#define INTERP_SLOTS     256
+#define INTERP_COUNTERS  64
+#define INTERP_MAX_STEP  (24 * FX32_ONE)
+
+typedef struct {
+    u32 key;
+    u32 generation;
+    VecFx32 pos;
+} InterpSlot;
+
+typedef struct {
+    const void *obj;
+    u32 generation;
+    u32 count;
+} InterpCounter;
+
+static InterpSlot sInterpSlots[INTERP_SLOTS];
+static InterpCounter sInterpCounters[INTERP_COUNTERS];
+static u32 sInterpGeneration = 1;
+static u32 sInterpDrawGeneration = 1;
+static int sInterpMode = EASY3D_INTERP_OFF;
+
+void Easy3D_SetInterpolation(int mode)
+{
+    if (mode == EASY3D_INTERP_RECORD) {
+        sInterpGeneration++;
+    }
+
+    sInterpDrawGeneration++;
+
+    sInterpMode = mode;
+}
+
+BOOL Easy3D_IsInterpolatedFrame(void)
+{
+    return sInterpMode == EASY3D_INTERP_APPLY;
+}
+
+static u32 Easy3D_NextOrdinal(const void *obj)
+{
+    u32 index = (((u32)obj >> 4) ^ ((u32)obj >> 10)) % INTERP_COUNTERS;
+
+    for (int i = 0; i < 4; i++) {
+        InterpCounter *counter = &sInterpCounters[(index + i) % INTERP_COUNTERS];
+
+        if (counter->generation != sInterpDrawGeneration || counter->obj == obj) {
+            if (counter->generation != sInterpDrawGeneration || counter->obj != obj) {
+                counter->obj = obj;
+                counter->generation = sInterpDrawGeneration;
+                counter->count = 0;
+            }
+
+            return counter->count++;
+        }
+    }
+
+    return 15;
+}
+
+static const VecFx32 *Easy3D_InterpolatePosition(const void *obj, const VecFx32 *pos, VecFx32 *scratch)
+{
+    if (sInterpMode == EASY3D_INTERP_OFF) {
+        return pos;
+    }
+
+    u32 key = (u32)obj + (Easy3D_NextOrdinal(obj) << 24);
+    u32 index = ((key >> 4) ^ (key >> 12) ^ (key >> 20)) % INTERP_SLOTS;
+
+    if (sInterpMode == EASY3D_INTERP_RECORD) {
+        InterpSlot *slot = &sInterpSlots[index];
+
+        for (int i = 0; i < 8; i++) {
+            InterpSlot *candidate = &sInterpSlots[(index + i) % INTERP_SLOTS];
+
+            if (candidate->key == key || candidate->generation != sInterpGeneration) {
+                slot = candidate;
+                break;
+            }
+        }
+
+        slot->key = key;
+        slot->generation = sInterpGeneration;
+        slot->pos = *pos;
+        return pos;
+    }
+
+    for (int i = 0; i < 8; i++) {
+        const InterpSlot *slot = &sInterpSlots[(index + i) % INTERP_SLOTS];
+
+        if (slot->key == key && slot->generation == sInterpGeneration) {
+            fx32 dx = pos->x - slot->pos.x;
+            fx32 dy = pos->y - slot->pos.y;
+            fx32 dz = pos->z - slot->pos.z;
+
+            if (dx > -INTERP_MAX_STEP && dx < INTERP_MAX_STEP && dy > -INTERP_MAX_STEP && dy < INTERP_MAX_STEP && dz > -INTERP_MAX_STEP && dz < INTERP_MAX_STEP) {
+                scratch->x = slot->pos.x + (dx >> 1);
+                scratch->y = slot->pos.y + (dy >> 1);
+                scratch->z = slot->pos.z + (dz >> 1);
+                return scratch;
+            }
+
+            return pos;
+        }
+    }
+
+    return pos;
+}
+#else
+void Easy3D_SetInterpolation(int mode)
+{
+}
+
+BOOL Easy3D_IsInterpolatedFrame(void)
+{
+    return FALSE;
+}
+
+#define Easy3D_InterpolatePosition(obj, pos, scratch) (pos)
+#endif
 
 void Easy3D_SetViewCulling(BOOL enabled)
 {
@@ -129,8 +251,10 @@ static BOOL Easy3D_IsRenderObjVisible(const NNSG3dRenderObj *renderObj, const Ve
     return Easy3D_IsSphereVisible(pos, FX_Mul(radius, maxScale) + 4 * FX32_ONE);
 }
 
-void Easy3D_DrawRenderObj(NNSG3dRenderObj *renderObj, const VecFx32 *pos, const MtxFx33 *rot, const VecFx32 *scale)
+void Easy3D_DrawRenderObj(NNSG3dRenderObj *renderObj, const VecFx32 *inPos, const MtxFx33 *rot, const VecFx32 *scale)
 {
+    VecFx32 interpolated;
+    const VecFx32 *pos = Easy3D_InterpolatePosition(renderObj, inPos, &interpolated);
 #if SP_DEBUG_PROFILE
     u64 t0 = OS_GetTick();
 #endif
@@ -162,8 +286,11 @@ void Easy3D_DrawRenderObj(NNSG3dRenderObj *renderObj, const VecFx32 *pos, const 
 #endif
 }
 
-void Easy3D_DrawRenderObjSimple(NNSG3dRenderObj *renderObj, const VecFx32 *pos, const MtxFx33 *rot, const VecFx32 *scale)
+void Easy3D_DrawRenderObjSimple(NNSG3dRenderObj *renderObj, const VecFx32 *inPos, const MtxFx33 *rot, const VecFx32 *scale)
 {
+    VecFx32 interpolated;
+    const VecFx32 *pos = Easy3D_InterpolatePosition(renderObj, inPos, &interpolated);
+
     if (sViewCullingEnabled && !Easy3D_IsRenderObjVisible(renderObj, pos, scale)) {
         return;
     }
