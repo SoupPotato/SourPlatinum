@@ -229,6 +229,12 @@ void NitroMain(void)
 #endif
             SysTaskManager_ExecuteTasks(gSystem.mainTaskMgr);
 #if SP_DEBUG_PROFILE
+            if (gSystem.logicTick) {
+                gFrameProfile.logicParts[8] += (u32)(OS_GetTick() - profTasksStart);
+                gFrameProfile.logicPasses++;
+            } else {
+                gFrameProfile.logicParts[14] += (u32)(OS_GetTick() - profTasksStart);
+            }
             {
                 u32 t = (u32)(OS_GetTick() - profTasksStart);
                 if (t > gFrameProfile.tasksMax) {
@@ -249,6 +255,7 @@ void NitroMain(void)
             }
         }
 
+        LPROF_BEGIN(rtc);
         if (gSystem.logicTick) {
             UpdateRTC();
             PlayTime_IncrementTimer();
@@ -262,6 +269,7 @@ void NitroMain(void)
             SysTaskManager_ExecuteTasks(gSystem.printTaskMgr);
             Bg_ApplyFinalOffsets();
         }
+        LPROF_END(rtc, 12);
 
         if (!gSystem.logicTick && gSystem.vblankCallbackEveryTick) {
             SpriteList_ReplayDrawLog();
@@ -288,6 +296,7 @@ void NitroMain(void)
             gSystem.vblankCallback(gSystem.vblankCallbackData);
         }
 #if SP_DEBUG_PROFILE
+        gFrameProfile.logicParts[gSystem.logicTick ? 10 : 15] += (u32)(OS_GetTick() - profCbStart);
         {
             u32 t = (u32)(OS_GetTick() - profCbStart);
             if (t > gFrameProfile.cbMax) {
@@ -297,7 +306,9 @@ void NitroMain(void)
 #endif
 
         if (gSystem.logicTick) {
+            LPROF_BEGIN(snd);
             SoundSystem_Tick();
+            LPROF_END(snd, 11);
         }
 
 #if SP_DEBUG_PROFILE

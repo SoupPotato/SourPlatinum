@@ -119,6 +119,14 @@ void SysTaskManager_ExecuteTasks(SysTaskManager *sysTaskMgr)
 #if SP_DEBUG_PROFILE
                 {
                     u32 t = (u32)(OS_GetTick() - profTaskStart);
+                    if (sysTaskMgr == gSystem.mainTaskMgr && gSystem.logicTick) {
+                        u32 fn = (u32)sysTaskMgr->currentTask->callback;
+                        int k;
+                        for (k = 0; k < 23 && gFrameProfile.taskFn[k] != 0 && gFrameProfile.taskFn[k] != fn; k++) {
+                        }
+                        gFrameProfile.taskFn[k] = fn;
+                        gFrameProfile.taskTicks[k] += t;
+                    }
                     if (t > gFrameProfile.taskWorstTicks && sysTaskMgr->currentTask->tickDiv > 1) {
                         gFrameProfile.taskWorstTicks = t;
                         gFrameProfile.taskWorstFn = (u32)sysTaskMgr->currentTask->callback;

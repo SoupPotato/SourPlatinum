@@ -286,6 +286,98 @@ void Easy3D_DrawRenderObj(NNSG3dRenderObj *renderObj, const VecFx32 *inPos, cons
 #endif
 }
 
+void Easy3D_ComputeFacingCamera(const VecFx32 *pos, const MtxFx33 *rot, const VecFx32 *scale, fx32 *outMtx, fx32 *outScale)
+{
+    VecFx32 trans;
+
+    outScale[0] = scale->x < 0 ? -scale->x : scale->x;
+    outScale[1] = scale->y < 0 ? -scale->y : scale->y;
+    outScale[2] = scale->z < 0 ? -scale->z : scale->z;
+
+    if (rot->_00 != FX32_ONE || rot->_11 != FX32_ONE || rot->_22 != FX32_ONE || rot->_01 != 0 || rot->_02 != 0 || rot->_10 != 0 || rot->_12 != 0 || rot->_20 != 0 || rot->_21 != 0) {
+        outScale[0] = FX_Mul(outScale[0], VEC_Mag((const VecFx32 *)&rot->_00));
+        outScale[1] = FX_Mul(outScale[1], VEC_Mag((const VecFx32 *)&rot->_10));
+        outScale[2] = FX_Mul(outScale[2], VEC_Mag((const VecFx32 *)&rot->_20));
+    }
+
+    MTX_MultVec43(pos, NNS_G3dGlbGetCameraMtx(), &trans);
+
+    outMtx[0] = FX32_ONE;
+    outMtx[1] = 0;
+    outMtx[2] = 0;
+    outMtx[3] = 0;
+    outMtx[4] = FX32_ONE;
+    outMtx[5] = 0;
+    outMtx[6] = 0;
+    outMtx[7] = 0;
+    outMtx[8] = FX32_ONE;
+    outMtx[9] = trans.x;
+    outMtx[10] = trans.y;
+    outMtx[11] = trans.z;
+}
+
+static const u32 sMatColorMasks[8] = {
+    0x00000000,
+    0x00007FFF,
+    0x7FFF0000,
+    0x7FFF7FFF,
+    0x00008000,
+    0x0000FFFF,
+    0x7FFF8000,
+    0x7FFFFFFF,
+};
+
+BOOL Easy3D_CanDrawFacingCamera(const NNSG3dResMdl *model)
+{
+    if (model->info.numMat != 1 || model->info.numShp != 1 || model->info.numNode != 1) {
+        return FALSE;
+    }
+
+    const NNSG3dResMatData *mat = NNS_G3dGetMatDataByIdx(NNS_G3dGetMat(model), 0);
+
+    return !(mat->flag & NNS_G3D_MATFLAG_TEXMTX_USE);
+}
+
+void Easy3D_DrawFacingCamera(NNSG3dRenderObj *renderObj, const VecFx32 *inPos, const MtxFx33 *rot, const VecFx32 *scale)
+{
+    const NNSG3dResMdl *model = renderObj->resMdl;
+    const NNSG3dResMatData *mat = NNS_G3dGetMatDataByIdx(NNS_G3dGetMat(model), 0);
+    u32 colorMask0 = sMatColorMasks[(mat->flag >> 6) & 7];
+    u32 colorMask1 = sMatColorMasks[(mat->flag >> 9) & 7];
+    u32 polyAttr = (NNS_G3dGlb.prmPolygonAttr & ~mat->polyAttrMask) | (mat->polyAttr & mat->polyAttrMask);
+
+    if (mat->flag & NNS_G3D_MATFLAG_WIREFRAME) {
+        polyAttr &= ~REG_G3_POLYGON_ATTR_ALPHA_MASK;
+    }
+
+    if (!(polyAttr & REG_G3_POLYGON_ATTR_ALPHA_MASK)) {
+        return;
+    }
+
+    VecFx32 interpolated;
+    const VecFx32 *pos = Easy3D_InterpolatePosition(renderObj, inPos, &interpolated);
+    u32 mode = GX_MTXMODE_POSITION_VECTOR;
+    fx32 mtx[12];
+    fx32 viewScale[3];
+    u32 cmd[7];
+
+    Easy3D_ComputeFacingCamera(pos, rot, scale, mtx, viewScale);
+
+    cmd[0] = GX_PACK_OP(G3OP_DIF_AMB, G3OP_SPE_EMI, G3OP_POLYGON_ATTR, G3OP_NOP);
+    cmd[1] = (NNS_G3dGlb.prmMatColor0 & ~colorMask0) | (mat->diffAmb & colorMask0);
+    cmd[2] = (NNS_G3dGlb.prmMatColor1 & ~colorMask1) | (mat->specEmi & colorMask1);
+    cmd[3] = polyAttr;
+    cmd[4] = GX_PACK_OP(G3OP_TEXIMAGE_PARAM, G3OP_TEXPLTT_BASE, G3OP_NOP, G3OP_NOP);
+    cmd[5] = mat->texImageParam;
+    cmd[6] = mat->texPlttBase;
+
+    NNS_G3dGeBufferOP_N(G3OP_MTX_MODE, &mode, G3OP_MTX_MODE_NPARAMS);
+    NNS_G3dGeBufferOP_N(G3OP_MTX_LOAD_4x3, (u32 *)mtx, G3OP_MTX_LOAD_4x3_NPARAMS);
+    NNS_G3dGeBufferOP_N(G3OP_MTX_SCALE, (u32 *)viewScale, G3OP_MTX_SCALE_NPARAMS);
+    NNS_G3dGeBufferData_N(cmd, 7);
+    NNS_G3dDraw1Mat1Shp(model, 0, 0, FALSE);
+}
+
 void Easy3D_DrawRenderObjSimple(NNSG3dRenderObj *renderObj, const VecFx32 *inPos, const MtxFx33 *rot, const VecFx32 *scale)
 {
     VecFx32 interpolated;

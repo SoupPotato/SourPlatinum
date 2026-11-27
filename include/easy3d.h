@@ -10,6 +10,9 @@ void Easy3D_InitRenderObjFromPath(const u8 heapID, const char *path, NNSG3dRende
 void Easy3D_InitRenderObjFromResource(NNSG3dRenderObj *renderObj, NNSG3dResMdl **model, NNSG3dResFileHeader **resource);
 BOOL Easy3D_IsTextureUploadedToVRAM(NNSG3dResTex *texture);
 void Easy3D_DrawRenderObj(NNSG3dRenderObj *renderObj, const VecFx32 *pos, const MtxFx33 *rot, const VecFx32 *scale);
+void Easy3D_ComputeFacingCamera(const VecFx32 *pos, const MtxFx33 *rot, const VecFx32 *scale, fx32 *outMtx, fx32 *outScale);
+BOOL Easy3D_CanDrawFacingCamera(const NNSG3dResMdl *model);
+void Easy3D_DrawFacingCamera(NNSG3dRenderObj *renderObj, const VecFx32 *pos, const MtxFx33 *rot, const VecFx32 *scale);
 BOOL Easy3D_IsSphereVisible(const VecFx32 *center, fx32 radius);
 void Easy3D_SetViewCulling(BOOL enabled);
 

@@ -540,6 +540,7 @@ static BOOL FieldMap_Main(ApplicationManager *appMan, int *param1)
 {
     FieldSystem *fieldSystem = ApplicationManager_Args(appMan);
 
+    LPROF_BEGIN(loc);
     if (FieldSystem_UpdateLocationToPlayerPosition(fieldSystem)) {
         BerryPatches_UpdateGrowthStates(fieldSystem);
         ov5_021D13B4(fieldSystem);
@@ -547,6 +548,7 @@ static BOOL FieldMap_Main(ApplicationManager *appMan, int *param1)
 
         FieldMap_ChangeZone(fieldSystem);
     }
+    LPROF_END(loc, 0);
 
     ov5_021D134C(fieldSystem, fieldSystem->unk_C0);
 
@@ -770,20 +772,30 @@ void FieldMap_ChangeZoneDistortionWorld(FieldSystem *fieldSystem, enum MapHeader
 
 static void ov5_021D134C(FieldSystem *fieldSystem, u8 param1)
 {
+    LPROF_BEGIN(a);
     if (FieldSystem_IsRunningTask(fieldSystem) == 0) {
         sub_020559DC(fieldSystem);
     }
+    LPROF_END(a, 1);
 
+    LPROF_BEGIN(b);
     AreaLightManager_UpdateActiveTemplate(fieldSystem->areaLightMan);
+    LPROF_END(b, 2);
+    LPROF_BEGIN(c);
     Signpost_DoCurrentCommand(fieldSystem);
+    LPROF_END(c, 3);
 
+    LPROF_BEGIN(d);
     if ((param1 & 1) != 0) {
         TextureResourceManager_Free(fieldSystem->unk_04->unk_10);
     }
+    LPROF_END(d, 4);
 
+    LPROF_BEGIN(e);
     if ((param1 & 8) != 0) {
         MapPropAnimationManager_AdvanceAnimations(fieldSystem->mapPropAnimMan);
     }
+    LPROF_END(e, 5);
 
     if ((param1 & 2) != 0) {
 #if SP_DEBUG_PROFILE
@@ -791,6 +803,7 @@ static void ov5_021D134C(FieldSystem *fieldSystem, u8 param1)
 #endif
         LandDataManager_Tick(fieldSystem, fieldSystem->landDataMan);
 #if SP_DEBUG_PROFILE
+        gFrameProfile.logicParts[6] += (u32)(OS_GetTick() - landStart);
         {
             u32 landTicks = (u32)(OS_GetTick() - landStart);
             gFrameProfile.landTickTotal += landTicks;
@@ -805,9 +818,11 @@ static void ov5_021D134C(FieldSystem *fieldSystem, u8 param1)
         }
     }
 
+    LPROF_BEGIN(r);
     if ((param1 & 4) != 0) {
         ov5_021D15F4(fieldSystem);
     }
+    LPROF_END(r, 7);
 }
 
 static void ov5_021D13B4(FieldSystem *fieldSystem)

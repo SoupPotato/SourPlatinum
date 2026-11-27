@@ -41,6 +41,10 @@ typedef struct FrameProfile {
     u32 propApplyTicks;
     u32 propDrawTicks;
     u32 propCount;
+    u32 logicParts[16];
+    u32 taskFn[24];
+    u32 taskTicks[24];
+    u32 logicPasses;
 } FrameProfile;
 
 extern FrameProfile gFrameProfile;
@@ -48,6 +52,8 @@ extern FrameProfile gFrameProfile;
 #define FPROF_BEGIN()  u64 fprofStart = OS_GetTick()
 #define FPROF_END(idx) gFrameProfile.sections[idx] += (u32)(OS_GetTick() - fprofStart)
 #define FPROF_COUNT(idx) (gFrameProfile.sections[idx]++)
+#define LPROF_BEGIN(name) u64 lprof_##name = OS_GetTick()
+#define LPROF_END(name, idx) gFrameProfile.logicParts[idx] += (u32)(OS_GetTick() - lprof_##name)
 #define FPROF_NO_CULL() (gFrameProfile.noCull & 1)
 #define FPROF_SKIP_PROPS() (gFrameProfile.noCull & 2)
 #define FPROF_SKIP_MODELS() (gFrameProfile.noCull & 4)
@@ -60,6 +66,8 @@ extern FrameProfile gFrameProfile;
 #define FPROF_BEGIN()
 #define FPROF_END(idx)
 #define FPROF_COUNT(idx)
+#define LPROF_BEGIN(name)
+#define LPROF_END(name, idx)
 #define FPROF_NO_CULL() 0
 #define FPROF_SKIP_PROPS() 0
 #define FPROF_SKIP_MODELS() 0
