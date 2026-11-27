@@ -30,7 +30,7 @@
 
 #define MAP_LAZY_LOADER_SLOT_COUNT            2
 #define MAP_LAZY_LOADER_MANAGER_COUNT         2
-#define MAP_MODEL_LAZY_LOADER_DATA_CHUNK_SIZE 0x1000
+#define MAP_MODEL_LAZY_LOADER_DATA_CHUNK_SIZE 0xE000
 
 #define LAND_DATA_LOADER_ASSERT_MAP_MATRIX_INDEX(index, matrixWidth, matrixHeight) \
     if (index < 0 || index >= matrixWidth * matrixHeight) {                        \
@@ -2041,11 +2041,7 @@ SysTask *LandDataManager_LazyLoadMapModel(NARC *landDataNARC, const int mapModel
     ctx->loadTaskRunning = loadTaskRunning;
     ctx->killLoadTask = FALSE;
 
-    SysTask *loadTask = SysTask_Start(LandDataManager_LazyLoadMapModelTask, ctx, 1);
-
-    SysTask_SetTickDiv(loadTask, 1);
-
-    return loadTask;
+    return SysTask_Start(LandDataManager_LazyLoadMapModelTask, ctx, 1);
 }
 
 NNSG3dResMdl *LandDataManager_LoadMapModel(NARC *landDataNARC, const int mapModelFileSize, NNSG3dRenderObj *mapRenderObj, NNSG3dResFileHeader **mapModelFile, NNSG3dResTex *mapTexture)
