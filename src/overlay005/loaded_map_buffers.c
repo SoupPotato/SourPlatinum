@@ -18,7 +18,32 @@ enum LoadedMapBuffersAllocType {
 
 static void LoadedMapBuffers_InitFileBuffers(const u8 index, const int mapModelFileSize, const int bdhcFileSize, LoadedMapBuffers *buffers);
 
-static u8 sGlobalMapModelFiles[LOADED_MAP_BUFFERS_FILE_COUNT][STATIC_MAP_MODEL_FILE_SIZE];
+static u8 sGlobalMapModelFiles[LOADED_MAP_BUFFERS_FILE_COUNT][STATIC_MAP_MODEL_FILE_SIZE] ATTRIBUTE_ALIGN(32);
+
+void *LoadedMapBuffers_AlignMapModelFile(void *mapModelFile, u32 romOffset, u32 size)
+{
+    u32 address = (u32)mapModelFile;
+    u32 start = (u32)sGlobalMapModelFiles;
+
+    if (address < start || address >= start + sizeof(sGlobalMapModelFiles)) {
+        return mapModelFile;
+    }
+
+    u32 base = start + (address - start) / STATIC_MAP_MODEL_FILE_SIZE * STATIC_MAP_MODEL_FILE_SIZE;
+    u32 head = (0 - romOffset) & (CARD_ROM_PAGE_SIZE - 1);
+
+    if (head > size) {
+        head = size;
+    }
+
+    u32 pad = (0 - (base + head)) & 31;
+
+    if (pad + size > STATIC_MAP_MODEL_FILE_SIZE) {
+        pad = 0;
+    }
+
+    return (void *)(base + pad);
+}
 
 LoadedMapBuffers *LoadedMapBuffers_New(const BOOL allocBDHCFiles)
 {

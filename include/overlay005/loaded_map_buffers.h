@@ -18,5 +18,6 @@ void LoadedMapBuffers_GetMapModelFileBufPtr(const u8 index, const LoadedMapBuffe
 void LoadedMapBuffers_GetBDHCFileBufPtr(const u8 index, const LoadedMapBuffers *buffers, void **bdhcFile);
 LoadedMapBuffers *LoadedMapBuffers_NewWithHeapMapModelFiles(const BOOL allocBDHCFiles);
 void LoadedMapBuffers_SwapMapModelData(LoadedMapBuffers *a, LoadedMapBuffers *b);
+void *LoadedMapBuffers_AlignMapModelFile(void *mapModelFile, u32 romOffset, u32 size);
 
 #endif // POKEPLATINUM_OV5_LOADED_MAP_BUFFERS_H

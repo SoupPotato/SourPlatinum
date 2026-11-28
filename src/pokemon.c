@@ -2658,14 +2658,15 @@ void Pokemon_UpdateFriendship(Pokemon *mon, u8 friendshipEvent, u16 mapID)
         }
     }
 
+    BOOL reencrypt = Pokemon_EnterDecryptionContext(mon);
     u16 monSpeciesEgg = Pokemon_GetValue(mon, MON_DATA_SPECIES_OR_EGG, NULL);
 
     if (monSpeciesEgg == SPECIES_NONE || monSpeciesEgg == SPECIES_EGG) {
+        Pokemon_ExitDecryptionContext(mon, reencrypt);
         return;
     }
 
     u16 monHeldItem = Pokemon_GetValue(mon, MON_DATA_HELD_ITEM, NULL);
-    u8 itemHoldEffect = Item_LoadParam(monHeldItem, ITEM_PARAM_HOLD_EFFECT, HEAP_ID_SYSTEM);
     u8 friendshipTier = 0;
     s16 monFriendship = Pokemon_GetValue(mon, MON_DATA_FRIENDSHIP, NULL);
 
@@ -2687,8 +2688,8 @@ void Pokemon_UpdateFriendship(Pokemon *mon, u8 friendshipEvent, u16 mapID)
         friendshipChange++;
     }
 
-    if (friendshipChange > 0) {
-        if (itemHoldEffect == HOLD_EFFECT_FRIENDSHIP_UP) {
+    if (friendshipChange > 0 && monHeldItem != ITEM_NONE) {
+        if (Item_LoadParam(monHeldItem, ITEM_PARAM_HOLD_EFFECT, HEAP_ID_SYSTEM) == HOLD_EFFECT_FRIENDSHIP_UP) {
             friendshipChange = friendshipChange * 150 / 100;
         }
     }
@@ -2704,6 +2705,7 @@ void Pokemon_UpdateFriendship(Pokemon *mon, u8 friendshipEvent, u16 mapID)
     }
 
     Pokemon_SetValue(mon, MON_DATA_FRIENDSHIP, &monFriendship);
+    Pokemon_ExitDecryptionContext(mon, reencrypt);
 }
 
 u8 Pokemon_GetGender(Pokemon *mon)

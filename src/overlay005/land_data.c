@@ -153,6 +153,7 @@ typedef struct MapModelLoaderTaskContext {
     BOOL killLoadTask;
     int *loadTaskRunning;
     u32 bytesRead;
+    BOOL readPending;
 } MapModelLoaderTaskContext;
 
 enum LazyLoaderSubTask {
@@ -165,6 +166,7 @@ enum LazyLoaderSubTask {
 enum MapModelLoadSubTask {
     MAP_MODEL_LOADER_SUBTASK_FIRST_FILE_READ,
     MAP_MODEL_LOADER_SUBTASK_FILE_READ,
+    MAP_MODEL_LOADER_SUBTASK_WAIT_READ,
     MAP_MODEL_LOADER_SUBTASK_BIND_TEXTURE,
     MAP_MODEL_LOADER_SUBTASK_INIT_RENDER_OBJ,
     MAP_MODEL_LOADER_SUBTASK_END_TASK = 5
@@ -1933,6 +1935,12 @@ void LandDataManager_SetMapLoadedCallback(LandDataManager *landDataMan, MapLoade
 static void LandDataManager_KillLoadMapModel(SysTask *sysTask)
 {
     MapModelLoaderTaskContext *ctx = SysTask_GetParam(sysTask);
+
+    if (ctx->readPending) {
+        FS_WaitAsync(&ctx->landDataNARC->file);
+        ctx->readPending = FALSE;
+    }
+
     ctx->killLoadTask = TRUE;
 }
 
@@ -1949,6 +1957,38 @@ static void LandDataManager_LazyLoadMapModelTask(SysTask *sysTask, void *sysTask
         int bytesToRead;
         ctx->bytesRead = 0;
 
+        FSFile *file = &ctx->landDataNARC->file;
+        u32 romOffset = file->prop.file.pos;
+        u32 size = ctx->mapModelDataSize;
+
+        *ctx->mapModelFile = LoadedMapBuffers_AlignMapModelFile(*ctx->mapModelFile, romOffset, size);
+
+        u8 *dest = (u8 *)*ctx->mapModelFile;
+        u32 head = (0 - romOffset) & (CARD_ROM_PAGE_SIZE - 1);
+
+        if (head > size) {
+            head = size;
+        }
+
+        u32 bulk = (size - head) & ~(CARD_ROM_PAGE_SIZE - 1);
+
+        if (bulk != 0 && ((u32)(dest + head) & 31) == 0) {
+            if (head != 0) {
+                FS_ReadFile(file, dest, head);
+            }
+
+            if (FS_ReadFileAsync(file, dest + head, bulk) >= 0) {
+                ctx->bytesRead = head + bulk;
+                ctx->readPending = TRUE;
+                ctx->currentSubTask = MAP_MODEL_LOADER_SUBTASK_WAIT_READ;
+                break;
+            }
+
+            ctx->bytesRead = head;
+            ctx->currentSubTask = MAP_MODEL_LOADER_SUBTASK_FILE_READ;
+            break;
+        }
+
         if (ctx->mapModelDataSize <= MAP_MODEL_LAZY_LOADER_DATA_CHUNK_SIZE) {
             bytesToRead = ctx->mapModelDataSize;
             ctx->currentSubTask = MAP_MODEL_LOADER_SUBTASK_BIND_TEXTURE;
@@ -1961,6 +2001,25 @@ static void LandDataManager_LazyLoadMapModelTask(SysTask *sysTask, void *sysTask
         NARC_ReadFile(ctx->landDataNARC, bytesToRead, buffer);
         ctx->bytesRead += bytesToRead;
 
+        break;
+    }
+
+    case MAP_MODEL_LOADER_SUBTASK_WAIT_READ: {
+        FSFile *file = &ctx->landDataNARC->file;
+
+        if (FS_IsBusy(file)) {
+            break;
+        }
+
+        FS_WaitAsync(file);
+        ctx->readPending = FALSE;
+
+        if (ctx->bytesRead < ctx->mapModelDataSize) {
+            FS_ReadFile(file, &((u8 *)*ctx->mapModelFile)[ctx->bytesRead], ctx->mapModelDataSize - ctx->bytesRead);
+            ctx->bytesRead = ctx->mapModelDataSize;
+        }
+
+        ctx->currentSubTask = MAP_MODEL_LOADER_SUBTASK_BIND_TEXTURE;
         break;
     }
 
@@ -2040,6 +2099,7 @@ SysTask *LandDataManager_LazyLoadMapModel(NARC *landDataNARC, const int mapModel
     *ctx->loadedMapValid = FALSE;
     ctx->loadTaskRunning = loadTaskRunning;
     ctx->killLoadTask = FALSE;
+    ctx->readPending = FALSE;
 
     return SysTask_Start(LandDataManager_LazyLoadMapModelTask, ctx, 1);
 }

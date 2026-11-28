@@ -11,6 +11,36 @@
 #include "sound_playback.h"
 
 #define ANIME_ARCHIVE_ID_NONE -1
+#define ANIME_LIST_CACHE_SIZE 32
+
+typedef struct AnimeListCacheEntry {
+    int modelID;
+    MapPropAnimeListFile file;
+} AnimeListCacheEntry;
+
+static AnimeListCacheEntry sAnimeListCache[ANIME_LIST_CACHE_SIZE];
+static BOOL sAnimeListCacheReady = FALSE;
+
+static void MapPropAnimationManager_ReadAnimeList(MapPropAnimationManager *manager, const int mapPropModelID, MapPropAnimeListFile *animeListFile)
+{
+    AnimeListCacheEntry *entry = &sAnimeListCache[(u32)mapPropModelID % ANIME_LIST_CACHE_SIZE];
+
+    if (!sAnimeListCacheReady) {
+        for (int i = 0; i < ANIME_LIST_CACHE_SIZE; i++) {
+            sAnimeListCache[i].modelID = -1;
+        }
+
+        sAnimeListCacheReady = TRUE;
+    }
+
+    if (entry->modelID != mapPropModelID) {
+        MI_CpuClear8(&entry->file, sizeof(MapPropAnimeListFile));
+        NARC_ReadWholeMember(manager->animeListNARC, mapPropModelID, &entry->file);
+        entry->modelID = mapPropModelID;
+    }
+
+    *animeListFile = entry->file;
+}
 
 static BOOL BicycleSlopeAnimation_Load(BicycleSlopeAnimation *bicycleSlopeAnims, NNSG3dRenderObj *renderObj, MapPropAnimation *animation, const u8 animeArchiveID)
 {
@@ -143,7 +173,7 @@ MapPropAnimation *MapPropAnimationManager_LoadPropAnimationForOneShot(const int 
     int i;
 
     MapPropAnimeListFile animeListFile;
-    NARC_ReadWholeMember(manager->animeListNARC, mapPropModelID, &animeListFile);
+    MapPropAnimationManager_ReadAnimeList(manager, mapPropModelID, &animeListFile);
     GF_ASSERT(mapPropAnimIndex < MAP_PROP_ANIME_LIST_FILE_ARCHIVE_IDS_COUNT);
 
     int animeArchiveID = animeListFile.animeArchiveIDs[mapPropAnimIndex];
@@ -190,7 +220,7 @@ void MapPropAnimationManager_LoadPropAnimations(const int mapPropModelID, NNSG3d
     int i, j;
 
     MapPropAnimeListFile animeListFile;
-    NARC_ReadWholeMember(manager->animeListNARC, mapPropModelID, &animeListFile);
+    MapPropAnimationManager_ReadAnimeList(manager, mapPropModelID, &animeListFile);
 
     // BUG: The generated NARC contains 0xFF instead of 0x00,
     // so this early exit is never taken
@@ -246,7 +276,7 @@ BOOL MapPropAnimationManager_AddAnimationToRenderObj(const int mapPropModelID, c
     }
 
     MapPropAnimeListFile animeListFile;
-    NARC_ReadWholeMember(manager->animeListNARC, mapPropModelID, &animeListFile);
+    MapPropAnimationManager_ReadAnimeList(manager, mapPropModelID, &animeListFile);
     GF_ASSERT(mapPropAnimIndex < MAP_PROP_ANIME_LIST_FILE_ARCHIVE_IDS_COUNT);
 
     int animeArchiveID = animeListFile.animeArchiveIDs[mapPropAnimIndex];
@@ -292,7 +322,7 @@ BOOL MapPropAnimationManager_AddAllAnimationsToRenderObj(const int mapPropModelI
     }
 
     MapPropAnimeListFile animeListFile;
-    NARC_ReadWholeMember(manager->animeListNARC, mapPropModelID, &animeListFile);
+    MapPropAnimationManager_ReadAnimeList(manager, mapPropModelID, &animeListFile);
 
     if (MapPropAnimation_CheckDeferredAddToRenderObjFlag(animeListFile.flags)) {
         return FALSE;
@@ -369,7 +399,7 @@ void MapPropAnimationManager_UnloadAnimation(MapPropAnimation *animation, MapPro
 void MapPropAnimationManager_RemoveAnimationFromRenderObj(MapPropAnimationManager *manager, NNSG3dRenderObj *mapPropRenderObj, const int mapPropModelID, const int mapPropAnimIndex)
 {
     MapPropAnimeListFile animeListFile;
-    NARC_ReadWholeMember(manager->animeListNARC, mapPropModelID, &animeListFile);
+    MapPropAnimationManager_ReadAnimeList(manager, mapPropModelID, &animeListFile);
 
     GF_ASSERT(mapPropAnimIndex < MAP_PROP_ANIME_LIST_FILE_ARCHIVE_IDS_COUNT);
     int animeArchiveID = animeListFile.animeArchiveIDs[mapPropAnimIndex];
@@ -416,7 +446,7 @@ MapPropAnimation *MapPropAnimationManager_GetAnimationByPastoriaGymButtonGroup(c
 MapPropAnimation *MapPropAnimationManager_GetAnimation(const int mapPropModelID, const int mapPropAnimIndex, MapPropAnimationManager *manager)
 {
     MapPropAnimeListFile animeListFile;
-    NARC_ReadWholeMember(manager->animeListNARC, mapPropModelID, &animeListFile);
+    MapPropAnimationManager_ReadAnimeList(manager, mapPropModelID, &animeListFile);
 
     GF_ASSERT(mapPropAnimIndex < MAP_PROP_ANIME_LIST_FILE_ARCHIVE_IDS_COUNT);
 
@@ -560,7 +590,7 @@ const u8 MapPropAnimationManager_GetPropAnimationCount(MapPropAnimationManager *
     u8 i;
 
     MapPropAnimeListFile animeListFile;
-    NARC_ReadWholeMember(manager->animeListNARC, mapPropModelID, &animeListFile);
+    MapPropAnimationManager_ReadAnimeList(manager, mapPropModelID, &animeListFile);
 
     // BUG: The generated NARC contains 0xFF instead of 0x00,
     // so this early exit is never taken
