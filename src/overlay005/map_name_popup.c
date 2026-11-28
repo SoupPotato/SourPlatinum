@@ -3,6 +3,7 @@
 #include <nitro.h>
 
 #include "constants/field_base_tiles.h"
+#include "constants/graphics.h"
 #include "constants/heap.h"
 
 #include "field/field_system.h"
@@ -27,7 +28,10 @@ enum MapNamePopUpState {
     MAP_NAME_POPUP_STATE_END,
     MAP_NAME_POPUP_STATE_SLIDE_IN,
     MAP_NAME_POPUP_STATE_SLIDE_OUT,
-    MAP_NAME_POPUP_STATE_WAIT
+    MAP_NAME_POPUP_STATE_WAIT,
+    MAP_NAME_POPUP_STATE_PREPARE_STRING,
+    MAP_NAME_POPUP_STATE_PREPARE_FRAME,
+    MAP_NAME_POPUP_STATE_PREPARE_TEXT
 };
 
 static void MapNamePopUp_CreateWindow(MapNamePopUp *mapPopUp);
@@ -91,8 +95,12 @@ static void MapNamePopUp_DrawWindowFrame(MapNamePopUp *mapPopUp, s32 strWidth)
     MapNamePopUp_LoadAreaGfx(mapPopUp, BG_LAYER_MAIN_3, BASE_TILE_MAP_TRANSITION_DROPDOWN, 7, 0);
     Window_FillTilemap(&mapPopUp->window, 0);
 
+    const u8 *srcTiles = mapPopUp->charData->pRawData;
+    u8 *destTiles = mapPopUp->window.pixels;
+
     for (int i = 0; i < POPUP_SIZE_TILES; i++) {
-        Window_BlitBitmapRect(&mapPopUp->window, mapPopUp->charData->pRawData, i * 8, 0, 8, 8, (i % POPUP_WIDTH_TILES) * 8, (i / POPUP_WIDTH_TILES) * 8, 8, 8);
+        int destTile = (i / POPUP_WIDTH_TILES) * mapPopUp->window.width + (i % POPUP_WIDTH_TILES);
+        MI_CpuCopy32(srcTiles + i * TILE_SIZE_4BPP, destTiles + destTile * TILE_SIZE_4BPP, TILE_SIZE_4BPP);
     }
 
     Window_CopyToVRAM(&mapPopUp->window);
@@ -119,10 +127,21 @@ static void MapNamePopUp_SetBgConfig(MapNamePopUp *mapPopUp, BgConfig *bgConfig)
 
 static void SysTask_MapNamePopUpWindow(SysTask *task, void *data)
 {
-    u32 strWidth;
     MapNamePopUp *mapPopUp = data;
 
     switch (mapPopUp->state) {
+    case MAP_NAME_POPUP_STATE_PREPARE_STRING:
+        mapPopUp->strWidth = MapHeader_LoadString(mapPopUp->msgLoader, mapPopUp->entryID, mapPopUp->string);
+        mapPopUp->state = MAP_NAME_POPUP_STATE_PREPARE_FRAME;
+        break;
+    case MAP_NAME_POPUP_STATE_PREPARE_FRAME:
+        MapNamePopUp_DrawWindowFrame(mapPopUp, mapPopUp->strWidth);
+        mapPopUp->state = MAP_NAME_POPUP_STATE_PREPARE_TEXT;
+        break;
+    case MAP_NAME_POPUP_STATE_PREPARE_TEXT:
+        MapNamePopUp_PrintMapName(mapPopUp, mapPopUp->string);
+        mapPopUp->state = MAP_NAME_POPUP_STATE_SLIDE_IN;
+        break;
     case MAP_NAME_POPUP_STATE_SLIDE_IN:
         mapPopUp->yOffset -= 4;
 
@@ -154,17 +173,16 @@ static void SysTask_MapNamePopUpWindow(SysTask *task, void *data)
             mapPopUp->yOffset = 38;
         }
 
-        Bg_SetOffset(mapPopUp->bgConfig, BG_LAYER_MAIN_3, BG_OFFSET_UPDATE_SET_Y, mapPopUp->yOffset);
+        if (mapPopUp->yOffset == 38) {
+            Bg_SetOffsetNoBlend(mapPopUp->bgConfig, BG_LAYER_MAIN_3, BG_OFFSET_UPDATE_SET_Y, mapPopUp->yOffset);
+        } else {
+            Bg_SetOffset(mapPopUp->bgConfig, BG_LAYER_MAIN_3, BG_OFFSET_UPDATE_SET_Y, mapPopUp->yOffset);
+        }
 
         if (mapPopUp->yOffset == 38) {
             if (mapPopUp->shouldSlideIn) {
                 mapPopUp->shouldSlideIn = FALSE;
-
-                strWidth = MapHeader_LoadString(mapPopUp->msgLoader, mapPopUp->entryID, mapPopUp->string);
-
-                MapNamePopUp_DrawWindowFrame(mapPopUp, strWidth);
-                MapNamePopUp_PrintMapName(mapPopUp, mapPopUp->string);
-                mapPopUp->state = MAP_NAME_POPUP_STATE_SLIDE_IN;
+                mapPopUp->state = MAP_NAME_POPUP_STATE_PREPARE_STRING;
             } else {
                 MapNamePopUp_Hide(mapPopUp);
                 return;
@@ -214,24 +232,17 @@ void MapNamePopUp_Destroy(MapNamePopUp *mapPopUp)
 
 void MapNamePopUp_Show(MapNamePopUp *mapPopUp, s32 mapLabelTextID, s32 mapLabelWindowID)
 {
-    u32 strWidth;
-
     mapPopUp->entryID = mapLabelTextID;
 
     if (mapPopUp->isInited == FALSE) {
         mapPopUp->isInited = TRUE;
 
-        Bg_SetOffset(mapPopUp->bgConfig, BG_LAYER_MAIN_3, BG_OFFSET_UPDATE_SET_Y, 38);
+        Bg_SetOffsetNoBlend(mapPopUp->bgConfig, BG_LAYER_MAIN_3, BG_OFFSET_UPDATE_SET_Y, 38);
 
         mapPopUp->yOffset = 38;
         mapPopUp->task = SysTask_Start(SysTask_MapNamePopUpWindow, mapPopUp, 0);
-        mapPopUp->state = MAP_NAME_POPUP_STATE_SLIDE_IN;
-
-        strWidth = MapHeader_LoadString(mapPopUp->msgLoader, mapPopUp->entryID, mapPopUp->string);
+        mapPopUp->state = MAP_NAME_POPUP_STATE_PREPARE_STRING;
         mapPopUp->windowID = mapLabelWindowID;
-
-        MapNamePopUp_DrawWindowFrame(mapPopUp, strWidth);
-        MapNamePopUp_PrintMapName(mapPopUp, mapPopUp->string);
     } else {
         switch (mapPopUp->state) {
         case MAP_NAME_POPUP_STATE_SLIDE_IN:
@@ -242,6 +253,12 @@ void MapNamePopUp_Show(MapNamePopUp *mapPopUp, s32 mapLabelTextID, s32 mapLabelW
             break;
         case MAP_NAME_POPUP_STATE_SLIDE_OUT:
             mapPopUp->shouldSlideIn = TRUE;
+            mapPopUp->windowID = mapLabelWindowID;
+            break;
+        case MAP_NAME_POPUP_STATE_PREPARE_STRING:
+        case MAP_NAME_POPUP_STATE_PREPARE_FRAME:
+        case MAP_NAME_POPUP_STATE_PREPARE_TEXT:
+            mapPopUp->state = MAP_NAME_POPUP_STATE_PREPARE_STRING;
             mapPopUp->windowID = mapLabelWindowID;
             break;
         case MAP_NAME_POPUP_STATE_END:
@@ -259,7 +276,7 @@ void MapNamePopUp_Hide(MapNamePopUp *mapPopUp)
     }
 
     Window_ClearAndCopyToVRAM(&mapPopUp->window);
-    Bg_SetOffset(mapPopUp->bgConfig, BG_LAYER_MAIN_3, BG_OFFSET_UPDATE_SET_Y, 0);
+    Bg_SetOffsetNoBlend(mapPopUp->bgConfig, BG_LAYER_MAIN_3, BG_OFFSET_UPDATE_SET_Y, 0);
 
     BgConfig *bgConfig = mapPopUp->bgConfig;
     MapNamePopUp_SetBgConfig(mapPopUp, bgConfig);

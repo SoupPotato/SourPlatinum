@@ -204,108 +204,109 @@ static const char *sNarcPaths[] = {
     [NARC_INDEX_APPLICATION__ZUKANLIST__ZKN_DATA__ZUKAN_DATA_GIRA] = "application/zukanlist/zkn_data/zukan_data_gira.narc",
 };
 
-static void ReadFromNarcMemberByPathAndIndex(void *dest, const char *path, int memberIndex, int offset, int bytesToRead);
+#define NARC_HEADER_CACHE_SIZE 8
+
+typedef struct NarcHeaderCacheEntry {
+    const char *path;
+    u32 fatbStart;
+    u32 fntbStart;
+    u32 fimgStart;
+    u16 numFiles;
+} NarcHeaderCacheEntry;
+
+static NarcHeaderCacheEntry sNarcHeaderCache[NARC_HEADER_CACHE_SIZE];
+static u8 sNarcHeaderCacheNext = 0;
+
+static void NarcFile_OpenAndReadHeader(FSFile *file, const char *path, u32 *fatbStart, u32 *fimgStart, u16 *numFiles)
+{
+    FS_InitFile(file);
+    FS_OpenFile(file, path);
+
+    for (int i = 0; i < NARC_HEADER_CACHE_SIZE; i++) {
+        NarcHeaderCacheEntry *entry = &sNarcHeaderCache[i];
+
+        if (entry->path == path) {
+            *fatbStart = entry->fatbStart;
+            *fimgStart = entry->fimgStart;
+            *numFiles = entry->numFiles;
+            FS_SeekFile(file, entry->fntbStart + 8, FS_SEEK_SET);
+            return;
+        }
+    }
+
+    u32 fatb = 0;
+    u32 chunkSize = 0;
+    u16 count = 0;
+
+    FS_SeekFile(file, 12, FS_SEEK_SET);
+    FS_ReadFile(file, &fatb, 2);
+    FS_SeekFile(file, fatb + 4, FS_SEEK_SET);
+    FS_ReadFile(file, &chunkSize, 4);
+    FS_ReadFile(file, &count, 2);
+
+    u32 fntb = fatb + chunkSize;
+
+    chunkSize = 0;
+    FS_SeekFile(file, fntb + 4, FS_SEEK_SET);
+    FS_ReadFile(file, &chunkSize, 4);
+
+    NarcHeaderCacheEntry *entry = &sNarcHeaderCache[sNarcHeaderCacheNext];
+
+    entry->path = path;
+    entry->fatbStart = fatb;
+    entry->fntbStart = fntb;
+    entry->fimgStart = fntb + chunkSize;
+    entry->numFiles = count;
+    sNarcHeaderCacheNext = (sNarcHeaderCacheNext + 1) % NARC_HEADER_CACHE_SIZE;
+
+    *fatbStart = fatb;
+    *fimgStart = fntb + chunkSize;
+    *numFiles = count;
+}
+
+static u32 NarcFile_SeekToMember(FSFile *file, const char *path, int memberIndex, int offset, int bytesToRead)
+{
+    u32 fatbStart, fimgStart;
+    u16 fileCount;
+    u32 fileStart = 0;
+    u32 fileEnd = 0;
+
+    NarcFile_OpenAndReadHeader(file, path, &fatbStart, &fimgStart, &fileCount);
+    GF_ASSERT(fileCount > memberIndex);
+
+    FS_SeekFile(file, fatbStart + 12 + memberIndex * 8, FS_SEEK_SET);
+    FS_ReadFile(file, &fileStart, 4);
+    FS_ReadFile(file, &fileEnd, 4);
+    FS_SeekFile(file, fimgStart + 8 + fileStart + offset, FS_SEEK_SET);
+
+    u32 size = bytesToRead ? (u32)bytesToRead : fileEnd - fileStart;
+    GF_ASSERT(size != 0);
+
+    return size;
+}
 
 static void ReadFromNarcMemberByPathAndIndex(void *dest, const char *path, int memberIndex, int offset, int bytesToRead)
 {
     FSFile file;
-    u32 btafStart = 0;
-    u32 btnfStart = 0;
-    u32 gmifStart = 0;
-    u32 chunkSize = 0;
-    u32 fileStart = 0;
-    u32 fileEnd = 0;
-    u16 fileCount = 0;
+    u32 size = NarcFile_SeekToMember(&file, path, memberIndex, offset, bytesToRead);
 
-    FS_InitFile(&file);
-    FS_OpenFile(&file, path);
-    FS_SeekFile(&file, 12, FS_SEEK_SET);
-    FS_ReadFile(&file, &btafStart, 2);
-
-    btnfStart = btafStart;
-
-    FS_SeekFile(&file, btnfStart + 4, FS_SEEK_SET);
-    FS_ReadFile(&file, &btafStart, 4);
-    FS_ReadFile(&file, &fileCount, 2);
-
-    GF_ASSERT(fileCount > memberIndex);
-
-    gmifStart = btnfStart + btafStart;
-
-    FS_SeekFile(&file, gmifStart + 4, FS_SEEK_SET);
-    FS_ReadFile(&file, &btafStart, 4);
-
-    chunkSize = gmifStart + btafStart;
-
-    FS_SeekFile(&file, btnfStart + 12 + memberIndex * 8, FS_SEEK_SET);
-    FS_ReadFile(&file, &fileStart, 4);
-    FS_ReadFile(&file, &fileEnd, 4);
-    FS_SeekFile(&file, chunkSize + 8 + fileStart + offset, FS_SEEK_SET);
-
-    if (bytesToRead) {
-        btafStart = bytesToRead;
-    } else {
-        btafStart = fileEnd - fileStart;
-    }
-
-    GF_ASSERT(btafStart != 0);
-
-    FS_ReadFile(&file, dest, btafStart);
+    FS_ReadFile(&file, dest, size);
     FS_CloseFile(&file);
 }
 
 static void *AllocAndReadFromNarcMemberByPathAndIndex(const char *path, int memberIndex, enum HeapID heapID, int offset, int bytesToRead, BOOL allocAtEnd)
 {
     FSFile file;
-    u32 btafStart = 0;
-    u32 btnfStart = 0;
-    u32 gmifStart = 0;
-    u32 chunkSize = 0;
-    u32 fileStart = 0;
-    u32 fileEnd = 0;
     void *dest;
-    u16 fileCount = 0;
-
-    FS_InitFile(&file);
-    FS_OpenFile(&file, path);
-    FS_SeekFile(&file, 12, FS_SEEK_SET);
-    FS_ReadFile(&file, &btafStart, 2);
-
-    btnfStart = btafStart;
-
-    FS_SeekFile(&file, btnfStart + 4, FS_SEEK_SET);
-    FS_ReadFile(&file, &btafStart, 4);
-    FS_ReadFile(&file, &fileCount, 2);
-
-    GF_ASSERT(fileCount > memberIndex);
-
-    gmifStart = btnfStart + btafStart;
-
-    FS_SeekFile(&file, gmifStart + 4, FS_SEEK_SET);
-    FS_ReadFile(&file, &btafStart, 4);
-
-    chunkSize = gmifStart + btafStart;
-
-    FS_SeekFile(&file, btnfStart + 12 + memberIndex * 8, FS_SEEK_SET);
-    FS_ReadFile(&file, &fileStart, 4);
-    FS_ReadFile(&file, &fileEnd, 4);
-    FS_SeekFile(&file, chunkSize + 8 + fileStart + offset, FS_SEEK_SET);
-
-    if (bytesToRead) {
-        btafStart = bytesToRead;
-    } else {
-        btafStart = fileEnd - fileStart;
-    }
-
-    GF_ASSERT(btafStart != 0);
+    u32 size = NarcFile_SeekToMember(&file, path, memberIndex, offset, bytesToRead);
 
     if (allocAtEnd == 0) {
-        dest = Heap_Alloc(heapID, btafStart);
+        dest = Heap_Alloc(heapID, size);
     } else {
-        dest = Heap_AllocAtEnd(heapID, btafStart);
+        dest = Heap_AllocAtEnd(heapID, size);
     }
 
-    FS_ReadFile(&file, dest, btafStart);
+    FS_ReadFile(&file, dest, size);
     FS_CloseFile(&file);
 
     return dest;
@@ -344,45 +345,10 @@ void *NARC_AllocAtEndAndReadFromMemberByIndexPair(enum NarcID narcID, int member
 u32 NARC_GetMemberSizeByIndexPair(enum NarcID narcID, int memberIndex)
 {
     FSFile file;
-    u32 chunkSize = 0;
-    u32 btafStart = 0;
-    u32 btnfStart = 0;
-    u32 gmifStart = 0;
-    u32 fileStart = 0;
-    u32 fileEnd = 0;
-    u16 fileCount = 0;
+    u32 size = NarcFile_SeekToMember(&file, sNarcPaths[narcID], memberIndex, 0, 0);
 
-    FS_InitFile(&file);
-    FS_OpenFile(&file, sNarcPaths[narcID]);
-    FS_SeekFile(&file, 12, FS_SEEK_SET);
-    FS_ReadFile(&file, &chunkSize, 2);
-
-    btafStart = chunkSize;
-
-    FS_SeekFile(&file, btafStart + 4, FS_SEEK_SET);
-    FS_ReadFile(&file, &chunkSize, 4);
-    FS_ReadFile(&file, &fileCount, 2);
-
-    GF_ASSERT(fileCount > memberIndex);
-
-    btnfStart = btafStart + chunkSize;
-
-    FS_SeekFile(&file, btnfStart + 4, FS_SEEK_SET);
-    FS_ReadFile(&file, &chunkSize, 4);
-
-    gmifStart = btnfStart + chunkSize;
-
-    FS_SeekFile(&file, btafStart + 12 + memberIndex * 8, FS_SEEK_SET);
-    FS_ReadFile(&file, &fileStart, 4);
-    FS_ReadFile(&file, &fileEnd, 4);
-    FS_SeekFile(&file, gmifStart + 8 + fileStart, FS_SEEK_SET);
-
-    chunkSize = fileEnd - fileStart;
-
-    GF_ASSERT(chunkSize != 0);
-    // Bug: file is never closed!
-
-    return chunkSize;
+    FS_CloseFile(&file);
+    return size;
 }
 
 NARC *NARC_ctor(enum NarcID narcID, enum HeapID heapID)
@@ -390,25 +356,7 @@ NARC *NARC_ctor(enum NarcID narcID, enum HeapID heapID)
     NARC *narc = Heap_Alloc(heapID, sizeof(NARC));
 
     if (narc) {
-        u32 btnfStart;
-        u32 chunkSize;
-
-        narc->fatbStart = 0;
-
-        FS_InitFile(&narc->file);
-        FS_OpenFile(&narc->file, sNarcPaths[narcID]);
-        FS_SeekFile(&narc->file, 12, FS_SEEK_SET);
-        FS_ReadFile(&narc->file, &(narc->fatbStart), 2);
-        FS_SeekFile(&narc->file, narc->fatbStart + 4, FS_SEEK_SET);
-        FS_ReadFile(&narc->file, &chunkSize, 4);
-        FS_ReadFile(&narc->file, &(narc->numFiles), 2);
-
-        btnfStart = narc->fatbStart + chunkSize;
-
-        FS_SeekFile(&narc->file, btnfStart + 4, FS_SEEK_SET);
-        FS_ReadFile(&narc->file, &chunkSize, 4);
-
-        narc->fimgStart = btnfStart + chunkSize;
+        NarcFile_OpenAndReadHeader(&narc->file, sNarcPaths[narcID], &narc->fatbStart, &narc->fimgStart, &narc->numFiles);
     }
 
     return narc;
