@@ -8,3 +8,8 @@ Ideas and planned work that hasn't been started yet.
   activates in battle (on switch-in for Intimidate and weather abilities, when Static or Rough Skin trigger, and so on),
   like in Black and White, instead of only the text message. Needs a battle UI element for the banner and a hook
   where the ability messages are shown in the battle scripts.
+
+## Online
+
+- [ ] **Move to the TWL SDK for WPA/WPA2 Wi-Fi.** After the 60 fps overworld work is finished, bring in the TWL SDK so
+  the game can connect to WPA and WPA2 networks instead of only WEP.
