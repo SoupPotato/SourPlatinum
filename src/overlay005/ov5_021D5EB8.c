@@ -29,6 +29,7 @@
 #include "sprite_util.h"
 #include "sys_task.h"
 #include "sys_task_manager.h"
+#include "system.h"
 
 #define WEATHER_TASK_COUNT 32
 
@@ -1157,6 +1158,10 @@ static BOOL ov5_021D676C(UnkStruct_ov5_021D6594 *param0, int param1, int param2,
         return 0;
     }
 
+    if (v0->unk_18 == ov5_021DB144) {
+        SysTask_SetTickDiv(v0->unk_08->unk_B88, 1);
+    }
+
     v0->unk_10 = 3;
     v0->unk_08->unk_BA2 = param2;
     v0->unk_08->unk_BA6 = 0;
@@ -1646,7 +1651,7 @@ static VecFx32 ov5_021D7010(UnkStruct_ov5_021D6FA8 *param0)
     return *v0;
 }
 
-static void ov5_021D7028(fx32 *param0, fx32 *param1, UnkStruct_ov5_021DB4B8 *param2)
+static void ov5_021D7028_Delta(const VecFx32 *target, fx32 *param0, fx32 *param1, UnkStruct_ov5_021DB4B8 *param2)
 {
     VecFx32 v0;
     fx32 v1, v2;
@@ -1655,7 +1660,7 @@ static void ov5_021D7028(fx32 *param0, fx32 *param1, UnkStruct_ov5_021DB4B8 *par
     int v7;
     fx32 v8;
 
-    v0 = *(NNS_G3dGlbGetCameraTarget());
+    v0 = *target;
     v5 = (v0.x - param2->unk_B8C.x);
     v6 = (v0.z - param2->unk_B8C.z);
     v8 = FX_Div(FX32_CONST(4), FX32_CONST(3));
@@ -1695,12 +1700,19 @@ static void ov5_021D7028(fx32 *param0, fx32 *param1, UnkStruct_ov5_021DB4B8 *par
         v2 = FX_Mul(v2, v7);
     }
 
-    if ((v1 + v2) != 0) {
-        param2->unk_B8C = v0;
-    }
-
     *param0 = v1;
     *param1 = v2;
+}
+
+static void ov5_021D7028(fx32 *param0, fx32 *param1, UnkStruct_ov5_021DB4B8 *param2)
+{
+    VecFx32 v0 = *(NNS_G3dGlbGetCameraTarget());
+
+    ov5_021D7028_Delta(&v0, param0, param1, param2);
+
+    if ((*param0 + *param1) != 0) {
+        param2->unk_B8C = v0;
+    }
 }
 
 static void ov5_021D717C(UnkStruct_ov5_021DB4B8 *param0, int *param1, int *param2)
@@ -5210,6 +5222,30 @@ static void ov5_021DB04C(SysTask *param0, void *param1)
     }
 }
 
+static void ForestShadow_ScrollInBetween(UnkStruct_ov5_021DB4B8 *v0, UnkStruct_ov5_021DB144 *v1)
+{
+    Camera *camera = v0->unk_00->fieldSystem->camera;
+
+    if (camera == NULL || camera->targetPos == NULL) {
+        return;
+    }
+
+    const VecFx32 *rendered = NNS_G3dGlbGetCameraTarget();
+    VecFx32 mid;
+    fx32 dx, dy;
+
+    mid.x = rendered->x + ((camera->targetPos->x - rendered->x) >> 1);
+    mid.y = rendered->y + ((camera->targetPos->y - rendered->y) >> 1);
+    mid.z = rendered->z + ((camera->targetPos->z - rendered->z) >> 1);
+
+    ov5_021D7028_Delta(&mid, &dx, &dy, v0);
+    dy = FX_Mul(dy, FX32_CONST(0.75));
+
+    int sway = Unk_ov5_02201D38[v1->unk_B4 / 8];
+
+    Bg_SetOffsetAtVBlank(v0->unk_00->fieldSystem->bgConfig, 2, ((v1->unk_AC + dx) >> FX32_SHIFT) + sway, (v1->unk_B0 + dy) >> FX32_SHIFT);
+}
+
 static void ov5_021DB144(SysTask *param0, void *param1)
 {
     UnkStruct_ov5_021DB4B8 *v0 = (UnkStruct_ov5_021DB4B8 *)param1;
@@ -5218,6 +5254,14 @@ static void ov5_021DB144(SysTask *param0, void *param1)
     BOOL v3;
 
     v1 = (UnkStruct_ov5_021DB144 *)v0->unk_B98;
+
+    if (gSystem.fps60 && !gSystem.logicTick) {
+        if (v0->unk_BA2 != 5 && v0->unk_BA2 != 0) {
+            ForestShadow_ScrollInBetween(v0, v1);
+        }
+
+        return;
+    }
 
     switch (v0->unk_BA2) {
     case 0:
@@ -5314,8 +5358,8 @@ static void ov5_021DB144(SysTask *param0, void *param1)
 
         v5 = Unk_ov5_02201D38[v1->unk_B4 / 8];
 
-        Bg_ScheduleScroll(v0->unk_00->fieldSystem->bgConfig, 2, 0, (v1->unk_AC >> FX32_SHIFT) + v5);
-        Bg_ScheduleScroll(v0->unk_00->fieldSystem->bgConfig, 2, 3, (v1->unk_B0 >> FX32_SHIFT));
+        Bg_ScheduleScrollNoBlend(v0->unk_00->fieldSystem->bgConfig, 2, 0, (v1->unk_AC >> FX32_SHIFT) + v5);
+        Bg_ScheduleScrollNoBlend(v0->unk_00->fieldSystem->bgConfig, 2, 3, (v1->unk_B0 >> FX32_SHIFT));
     }
 }
 

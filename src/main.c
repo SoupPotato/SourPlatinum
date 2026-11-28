@@ -280,7 +280,9 @@ void NitroMain(void)
             PROFILE_WAIT_END();
         }
 
-        if (!gSystem.logicTick) {
+        if (gSystem.logicTick) {
+            Bg_ApplyMidOffsets();
+        } else {
             Bg_ApplyFinalOffsets();
         }
 
