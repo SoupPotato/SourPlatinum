@@ -42,6 +42,27 @@ static volatile BOOL sSaveLockHeld;
 static s32 sSaveLockID;
 static CARDResult sSaveResult;
 
+typedef struct CardBackupCommand {
+    CARDResult result;
+    CARDBackupType type;
+    u32 id;
+    u32 src;
+    u32 dst;
+    u32 len;
+    u32 totalSize;
+    u32 sectorSize;
+    u32 subsectorSize;
+    u32 pageSize;
+    u32 addressWidth;
+    u32 programPageWait;
+    u32 writePageWait;
+    u32 writePageTimeout;
+} CardBackupCommand;
+
+extern struct {
+    CardBackupCommand *command;
+} cardi_common;
+
 #define SAVE_COMPARE_PAGE_SIZE 256
 #define SAVE_COMPARE_BUDGET    0x1000
 #define SAVE_WRITE_RUN_MAX     0x8000
@@ -1386,6 +1407,11 @@ BOOL SaveData_CardBackupType(void)
         result = CARD_BACKUP_TYPE_FLASH_2MBITS;
     } else {
         result = CARD_BACKUP_TYPE_NOT_USE;
+    }
+
+    if (result != CARD_BACKUP_TYPE_NOT_USE) {
+        cardi_common.command->writePageWait = 0;
+        DC_FlushRange(cardi_common.command, sizeof(CardBackupCommand));
     }
 
     CARD_UnlockBackup(lockID);
