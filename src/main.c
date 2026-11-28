@@ -267,7 +267,6 @@ void NitroMain(void)
         } else {
             sub_020241CC();
             SysTaskManager_ExecuteTasks(gSystem.printTaskMgr);
-            Bg_ApplyFinalOffsets();
         }
         LPROF_END(rtc, 12);
 
@@ -279,6 +278,10 @@ void NitroMain(void)
             PROFILE_WAIT_BEGIN();
             OS_WaitIrq(TRUE, OS_IE_V_BLANK);
             PROFILE_WAIT_END();
+        }
+
+        if (!gSystem.logicTick) {
+            Bg_ApplyFinalOffsets();
         }
 
         gSystem.vblankCounter++;
