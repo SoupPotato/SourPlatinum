@@ -8,6 +8,8 @@ Ideas and planned work that hasn't been started yet.
   activates in battle (on switch-in for Intimidate and weather abilities, when Static or Rough Skin trigger, and so on),
   like in Black and White, instead of only the text message. Needs a battle UI element for the banner and a hook
   where the ability messages are shown in the battle scripts.
+- [ ] **Fix Night Shade's horizontal position on the opponent.** When Night Shade targets the opponent, the animation's
+  horizontal pixel position is off and needs adjusting.
 
 ## Online
 
