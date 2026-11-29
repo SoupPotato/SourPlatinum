@@ -295,6 +295,10 @@ static void TireStackAnim_Render(OverworldAnimManager *animManager, void *contex
     VecFx32 pos;
     VeilstoneGymTireStackRenderer *renderer = context;
 
+    if (renderer->animations != NULL && renderer->animations->finishedFlags == ALL_ANIMATIONS_FINISHED) {
+        return;
+    }
+
     OverworldAnimManager_GetPosition(animManager, &pos);
     Simple3D_DrawRenderObjWithPos(&renderer->renderObj, &pos);
 }
