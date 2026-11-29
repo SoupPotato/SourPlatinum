@@ -11,6 +11,11 @@ Ideas and planned work that hasn't been started yet.
 - [ ] **Fix Night Shade's horizontal position on the opponent.** When Night Shade targets the opponent, the animation's
   horizontal pixel position is off and needs adjusting.
 
+## Overworld
+
+- [ ] **Give the Secret Key for Rotom's room.** Grant the Secret Key after the player catches Rotom, and remove the
+  Mystery Gift and Wonder Card requirements for entering the room. Having the key in the bag should be all that's needed.
+
 ## Online
 
 - [ ] **Move to the TWL SDK for WPA/WPA2 Wi-Fi.** After the 60 fps overworld work is finished, bring in the TWL SDK so
