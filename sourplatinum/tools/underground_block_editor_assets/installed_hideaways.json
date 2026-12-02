@@ -845,13 +845,355 @@
     ]
    }
   },
-  "Icy_Cave_topleft": {
+  "Icy_Cave_bottomleft": {
    "biome": "icy",
    "matrix": "map_matrix_294",
    "area_data": "area_data_080",
    "maps": [
     [
      "MAP_761"
+    ]
+   ],
+   "exits": [
+    {
+     "tile": [
+      3,
+      16
+     ],
+     "facing": "W",
+     "arrive": [
+      4,
+      16
+     ],
+     "step_back": "East",
+     "level": 0
+    },
+    {
+     "tile": [
+      16,
+      27
+     ],
+     "facing": "S",
+     "arrive": [
+      16,
+      26
+     ],
+     "step_back": "North",
+     "level": 0
+    }
+   ],
+   "header": "MAP_HEADER_GRAND_UNDERGROUND_ICY_CAVE_BOTTOM_LEFT",
+   "battle_bg": "BACKGROUND_ICY_CAVE",
+   "weather": "OVERWORLD_WEATHER_COLD_MIST",
+   "battle_terrain": "TERRAIN_ICE",
+   "water_battle_bg": "BACKGROUND_ICY_CAVE",
+   "encounters": {
+    "land_rate": 20,
+    "water_rate": 20,
+    "land": [
+     {
+      "species": "SPECIES_SNOVER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_ARON",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SNOVER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_ARON",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SNOVER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_ARON",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SNOVER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_ARON",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SNOVER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_ARON",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SNOVER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_ARON",
+      "min": 10,
+      "max": 10
+     }
+    ],
+    "water": [
+     {
+      "species": "SPECIES_HORSEA",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_MANTYKE",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_HORSEA",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_MANTYKE",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_HORSEA",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_MANTYKE",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_HORSEA",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_MANTYKE",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_HORSEA",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_MANTYKE",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_HORSEA",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_MANTYKE",
+      "min": 10,
+      "max": 10
+     }
+    ]
+   }
+  },
+  "Icy_Cave_bottomright": {
+   "biome": "icy",
+   "matrix": "map_matrix_295",
+   "area_data": "area_data_081",
+   "maps": [
+    [
+     "MAP_762"
+    ]
+   ],
+   "exits": [
+    {
+     "tile": [
+      28,
+      16
+     ],
+     "facing": "E",
+     "arrive": [
+      27,
+      16
+     ],
+     "step_back": "West",
+     "level": 0
+    },
+    {
+     "tile": [
+      16,
+      27
+     ],
+     "facing": "S",
+     "arrive": [
+      16,
+      26
+     ],
+     "step_back": "North",
+     "level": 0
+    }
+   ],
+   "header": "MAP_HEADER_GRAND_UNDERGROUND_ICY_CAVE_BOTTOM_RIGHT",
+   "battle_bg": "BACKGROUND_ICY_CAVE",
+   "weather": "OVERWORLD_WEATHER_COLD_MIST",
+   "battle_terrain": "TERRAIN_ICE",
+   "water_battle_bg": "BACKGROUND_ICY_CAVE",
+   "encounters": {
+    "land_rate": 20,
+    "water_rate": 20,
+    "land": [
+     {
+      "species": "SPECIES_SNEASEL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_BELDUM",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SNEASEL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_BELDUM",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SNEASEL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_BELDUM",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SNEASEL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_BELDUM",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SNEASEL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_BELDUM",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SNEASEL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_BELDUM",
+      "min": 10,
+      "max": 10
+     }
+    ],
+    "water": [
+     {
+      "species": "SPECIES_STARYU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CLAMPERL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_STARYU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CLAMPERL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_STARYU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CLAMPERL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_STARYU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CLAMPERL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_STARYU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CLAMPERL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_STARYU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CLAMPERL",
+      "min": 10,
+      "max": 10
+     }
+    ]
+   }
+  },
+  "Icy_Cave_topleft": {
+   "biome": "icy",
+   "matrix": "map_matrix_296",
+   "area_data": "area_data_082",
+   "maps": [
+    [
+     "MAP_763"
     ]
    ],
    "exits": [
@@ -1016,13 +1358,184 @@
     ]
    }
   },
-  "Volcanic_Cave_bottomright": {
-   "biome": "volcanic",
-   "matrix": "map_matrix_295",
-   "area_data": "area_data_081",
+  "Icy_Cave_topright": {
+   "biome": "icy",
+   "matrix": "map_matrix_297",
+   "area_data": "area_data_083",
    "maps": [
     [
-     "MAP_762"
+     "MAP_764"
+    ]
+   ],
+   "exits": [
+    {
+     "tile": [
+      28,
+      16
+     ],
+     "facing": "E",
+     "arrive": [
+      27,
+      16
+     ],
+     "step_back": "West",
+     "level": 0
+    },
+    {
+     "tile": [
+      16,
+      27
+     ],
+     "facing": "S",
+     "arrive": [
+      16,
+      26
+     ],
+     "step_back": "North",
+     "level": 0
+    }
+   ],
+   "header": "MAP_HEADER_GRAND_UNDERGROUND_ICY_CAVE_TOP_RIGHT",
+   "battle_bg": "BACKGROUND_ICY_CAVE",
+   "weather": "OVERWORLD_WEATHER_COLD_MIST",
+   "battle_terrain": "TERRAIN_ICE",
+   "water_battle_bg": "BACKGROUND_ICY_CAVE",
+   "encounters": {
+    "land_rate": 20,
+    "water_rate": 20,
+    "land": [
+     {
+      "species": "SPECIES_SWINUB",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_DELIBIRD",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SWINUB",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_DELIBIRD",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SWINUB",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_DELIBIRD",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SWINUB",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_DELIBIRD",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SWINUB",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_DELIBIRD",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SWINUB",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_DELIBIRD",
+      "min": 10,
+      "max": 10
+     }
+    ],
+    "water": [
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     }
+    ]
+   }
+  },
+  "Volcanic_Cave_bottomright": {
+   "biome": "volcanic",
+   "matrix": "map_matrix_298",
+   "area_data": "area_data_084",
+   "maps": [
+    [
+     "MAP_765"
     ]
    ],
    "exits": [
@@ -1189,11 +1702,11 @@
   },
   "Volcanic_Cave_topleft": {
    "biome": "volcanic",
-   "matrix": "map_matrix_296",
-   "area_data": "area_data_082",
+   "matrix": "map_matrix_299",
+   "area_data": "area_data_085",
    "maps": [
     [
-     "MAP_763"
+     "MAP_766"
     ]
    ],
    "exits": [
@@ -1347,11 +1860,11 @@
   },
   "Volcanic_Cave_topright": {
    "biome": "volcanic",
-   "matrix": "map_matrix_297",
-   "area_data": "area_data_083",
+   "matrix": "map_matrix_300",
+   "area_data": "area_data_086",
    "maps": [
     [
-     "MAP_764"
+     "MAP_767"
     ]
    ],
    "exits": [
@@ -1526,6 +2039,9 @@
   "map_data_761.bin",
   "map_data_762.bin",
   "map_data_763.bin",
-  "map_data_764.bin"
+  "map_data_764.bin",
+  "map_data_765.bin",
+  "map_data_766.bin",
+  "map_data_767.bin"
  ]
 }

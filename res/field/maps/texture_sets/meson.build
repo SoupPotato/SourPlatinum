@@ -86,7 +86,10 @@ map_texture_set_files = map_texture_set_gen.process(files(
     'map_texture_set_079.nsbtx',
     'map_texture_set_080.nsbtx',
     'map_texture_set_081.nsbtx',
-    'map_texture_set_082.nsbtx'
+    'map_texture_set_082.nsbtx',
+    'map_texture_set_083.nsbtx',
+    'map_texture_set_084.nsbtx',
+    'map_texture_set_085.nsbtx'
 ))
 
 map_texture_set_narc = custom_target('map_tex_set.narc',

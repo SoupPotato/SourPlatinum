@@ -382,6 +382,26 @@
       "2,1": {
         "room": "Icy_Cave_topleft",
         "doors": {}
+      },
+      "2,4": {
+        "room": "Icy_Cave_topright",
+        "doors": {}
+      },
+      "4,2": {
+        "room": "Icy_Cave_bottomleft",
+        "doors": {}
+      },
+      "7,7": {
+        "room": "Icy_Cave_bottomright",
+        "doors": {}
+      },
+      "2,12": {
+        "room": "Volcanic_Cave_topright",
+        "doors": {}
+      },
+      "3,9": {
+        "room": "Volcanic_Cave_topleft",
+        "doors": {}
       }
     }
   },

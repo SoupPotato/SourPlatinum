@@ -303,7 +303,10 @@ matrix_data_srcs = files(
     'map_matrix_294.json',
     'map_matrix_295.json',
     'map_matrix_296.json',
-    'map_matrix_297.json'
+    'map_matrix_297.json',
+    'map_matrix_298.json',
+    'map_matrix_299.json',
+    'map_matrix_300.json'
 )
 
 map_matrix_narc = custom_target('map_matrix.narc',
