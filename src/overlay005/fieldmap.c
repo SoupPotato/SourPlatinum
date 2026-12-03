@@ -363,6 +363,7 @@ static void FieldMap_MeterTick(void)
 #define FIELD_OVERLOAD_ENTER_SLOW    15
 
 static u32 sRedrawLastVBlank = 0;
+static BOOL sLogicRendered = FALSE;
 static u32 sOverloadHold = 0;
 static u32 sOverloadWindowStart = 0;
 static u32 sOverloadSlowCount = 0;
@@ -396,7 +397,7 @@ static void FieldMap_RedrawTask(SysTask *task, void *param)
 
     FieldMap_MeterTick();
 
-    if (gSystem.fps60 && !gSystem.logicTick && sOverloadHold == 0 && fieldSystem->unk_04 != NULL && (fieldSystem->unk_C0 & 4) != 0) {
+    if (gSystem.fps60 && !gSystem.logicTick && sLogicRendered && sOverloadHold == 0 && fieldSystem->unk_04 != NULL && (fieldSystem->unk_C0 & 4) != 0) {
         ov5_021D15F4(fieldSystem);
 #if SP_DEBUG_FPS_METER
         sMeterDrawn++;
@@ -404,13 +405,10 @@ static void FieldMap_RedrawTask(SysTask *task, void *param)
     }
 }
 
-static void FieldMap_Start60(FieldSystem *fieldSystem)
+static void FieldMap_StartRedraw(FieldSystem *fieldSystem)
 {
-    if (sFieldRedrawTask != NULL || CommSys_IsInitialized() || gSystem.fps60 || FieldMap_InDistortionWorld(fieldSystem) == TRUE) {
-        return;
-    }
-
     sRedrawLastVBlank = gSystem.vblankIsrCounter;
+    sLogicRendered = FALSE;
     sOverloadHold = 0;
     sOverloadSlowCount = 0;
     sOverloadWindowStart = gSystem.vblankIsrCounter;
@@ -418,6 +416,24 @@ static void FieldMap_Start60(FieldSystem *fieldSystem)
     sFieldRedrawTask = SysTask_Start(FieldMap_RedrawTask, fieldSystem, 0xFFFF);
     SysTask_SetTickDiv(sFieldRedrawTask, 1);
     FieldMap_MeterStart(fieldSystem);
+}
+
+static void FieldMap_Start60(FieldSystem *fieldSystem)
+{
+    if (sFieldRedrawTask != NULL || CommSys_IsInitialized() || gSystem.fps60 || FieldMap_InDistortionWorld(fieldSystem) == TRUE || fieldSystem->mapLoadType == MAP_LOAD_TYPE_UNDERGROUND) {
+        return;
+    }
+
+    FieldMap_StartRedraw(fieldSystem);
+}
+
+void FieldMap_StartUnderground60(FieldSystem *fieldSystem)
+{
+    if (sFieldRedrawTask != NULL || gSystem.fps60 || fieldSystem->mapLoadType != MAP_LOAD_TYPE_UNDERGROUND || !fieldSystem->runningFieldMap) {
+        return;
+    }
+
+    FieldMap_StartRedraw(fieldSystem);
 }
 
 static void FieldMap_Stop60(void)
@@ -435,6 +451,10 @@ static void FieldMap_Stop60(void)
 #define FieldMap_EndInterpolation(fieldSystem)
 #define FieldMap_Start60(fieldSystem)
 #define FieldMap_Stop60()
+
+void FieldMap_StartUnderground60(FieldSystem *fieldSystem)
+{
+}
 #endif
 
 static BOOL FieldMap_Init(ApplicationManager *appMan, int *state)
@@ -1059,6 +1079,11 @@ static void ov5_021D15F4(FieldSystem *fieldSystem)
     ov5_021D1B18(fieldSystem->unk_04->unk_04);
     G3_RequestSwapBuffers(GX_SORTMODE_AUTO, gBufferMode);
     FieldMap_EndInterpolation(fieldSystem);
+#if SP_OVERWORLD_60FPS
+    if (gSystem.logicTick) {
+        sLogicRendered = TRUE;
+    }
+#endif
     FPROF_END(6);
 }
 

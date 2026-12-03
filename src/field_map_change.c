@@ -13,6 +13,7 @@
 #include "struct_defs/player_data.h"
 
 #include "field/field_system.h"
+#include "overlay005/fieldmap.h"
 #include "overlay005/map_name_popup.h"
 #include "overlay005/ov5_021E135C.h"
 #include "overlay005/save_info_window.h"
@@ -1256,6 +1257,7 @@ static BOOL FieldTask_ReturnFromHideaway(FieldTask *task)
         break;
     case 6:
         SecretBases_SetEntranceGraphicsEnabled(TRUE);
+        FieldMap_StartUnderground60(fieldSystem);
         Heap_Free(ctx);
         return TRUE;
     }
@@ -1428,6 +1430,7 @@ BOOL FieldTask_MapChangeToUnderground(FieldTask *task)
     case ENTER_UNDERGROUND_END:
         if (BrightnessController_IsTransitionComplete(BRIGHTNESS_SUB_SCREEN)) {
             SecretBases_SetEntranceGraphicsEnabled(TRUE);
+            FieldMap_StartUnderground60(fieldSystem);
             Heap_Free(ctx);
             return TRUE;
         }
