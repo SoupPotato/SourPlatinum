@@ -54,6 +54,16 @@ typedef struct ScreenFadeManager {
     u16 savedColor;
 } ScreenFadeManager;
 
+typedef struct SubScreenWindowSplit {
+    BOOL active;
+    int left;
+    int top;
+    int right;
+    int bottom;
+    int insidePlane;
+    int outsidePlane;
+} SubScreenWindowSplit;
+
 static void ResetScreenFadeManager(ScreenFadeManager *manager);
 static void ZeroScreenFadeManager(ScreenFadeManager *manager);
 static void ClearHBlanks(ScreenFadeHBlanks *hblanks);
@@ -76,6 +86,7 @@ static void Task_DisableScreenHBlank(SysTask *task, void *data);
 static void Task_ResetScreenMasterBrightness(SysTask *task, void *data);
 
 static void DummyHBlankCallback(void *data);
+static void Task_ApplySubScreenWindowSplit(SysTask *task, void *data);
 
 static const ScreenFadeFunc sScreenFadeFuncs[FADE_TYPE_MAX] = {
     [FADE_TYPE_BRIGHTNESS_OUT] = sub_0200F85C,
@@ -123,6 +134,7 @@ static const ScreenFadeFunc sScreenFadeFuncs[FADE_TYPE_MAX] = {
 };
 
 static ScreenFadeManager sScreenFadeManager;
+static SubScreenWindowSplit sSubScreenWindowSplit;
 
 void StartScreenFade(enum FadeMode mode, enum FadeType typeMain, enum FadeType typeSub, u16 color, int steps, int framesPerStep, enum HeapID heapID)
 {
@@ -174,6 +186,79 @@ BOOL IsSubScreenWindowFadeActive(void)
     }
 
     return sScreenFadeManager.active && sScreenFadeManager.screen.existsSub && sScreenFadeManager.subScreenFade.method == FADE_BY_WINDOW;
+}
+
+BOOL IsSubScreenCircleFadeActive(void)
+{
+    if (!sScreenFadeManager.active || !sScreenFadeManager.screen.existsSub) {
+        return FALSE;
+    }
+
+    switch (sScreenFadeManager.subScreenFade.type) {
+    case FADE_TYPE_CIRCLE_OUT:
+    case FADE_TYPE_CIRCLE_IN:
+    case FADE_TYPE_TOP_HALF_CIRCLE_OUT:
+    case FADE_TYPE_TOP_HALF_CIRCLE_IN:
+        return TRUE;
+    default:
+        return FALSE;
+    }
+}
+
+void SetSubScreenWindowSplit(int left, int top, int right, int bottom, int insidePlane, int outsidePlane)
+{
+    sSubScreenWindowSplit.left = left;
+    sSubScreenWindowSplit.top = top;
+    sSubScreenWindowSplit.right = right;
+    sSubScreenWindowSplit.bottom = bottom;
+    sSubScreenWindowSplit.insidePlane = insidePlane;
+    sSubScreenWindowSplit.outsidePlane = outsidePlane;
+    sSubScreenWindowSplit.active = TRUE;
+}
+
+void ClearSubScreenWindowSplit(void)
+{
+    sSubScreenWindowSplit.active = FALSE;
+}
+
+BOOL IsSubScreenWindowSplitActive(void)
+{
+    return sSubScreenWindowSplit.active;
+}
+
+void ApplySubScreenWindowSplit(void)
+{
+    const SubScreenWindowSplit *split = &sSubScreenWindowSplit;
+
+    G2S_SetWnd0Position(split->left, split->top, split->right, split->bottom);
+    G2S_SetWnd1Position(0, 0, 0, HW_LCD_HEIGHT);
+    G2S_SetWnd0InsidePlane(split->insidePlane, FALSE);
+    G2S_SetWndOutsidePlane(split->outsidePlane, FALSE);
+    GXS_SetVisibleWnd(GX_WNDMASK_W0);
+}
+
+void RequestApplySubScreenWindowSplit(void)
+{
+    SysTask_ExecuteAfterVBlank(Task_ApplySubScreenWindowSplit, NULL, LOCAL_TASK_PRIORIITY);
+}
+
+void ApplySubScreenWindowSplitToFadeLine(int line, int fadeLeft, int fadeRight)
+{
+    const SubScreenWindowSplit *split = &sSubScreenWindowSplit;
+    int left = fadeLeft > split->left ? fadeLeft : split->left;
+    int right = fadeRight < split->right ? fadeRight : split->right;
+
+    if (line < split->top || line >= split->bottom || left >= right) {
+        left = 0;
+        right = 0;
+    }
+
+    G2S_SetWnd0Position(left, 0, right, HW_LCD_HEIGHT);
+    G2S_SetWnd1Position(fadeLeft, 0, fadeRight, HW_LCD_HEIGHT);
+    G2S_SetWnd0InsidePlane(split->insidePlane, FALSE);
+    G2S_SetWnd1InsidePlane(split->outsidePlane, FALSE);
+    G2S_SetWndOutsidePlane(GX_WND_PLANEMASK_NONE, FALSE);
+    GXS_SetVisibleWnd(GX_WNDMASK_W0 | GX_WNDMASK_W1);
 }
 
 void FinishScreenFade(void)
@@ -481,6 +566,15 @@ static void Task_DisableScreenHBlank(SysTask *task, void *data)
 static void DummyHBlankCallback(void *data)
 {
     return;
+}
+
+static void Task_ApplySubScreenWindowSplit(SysTask *task, void *data)
+{
+    if (sSubScreenWindowSplit.active) {
+        ApplySubScreenWindowSplit();
+    }
+
+    SysTask_Done(task);
 }
 
 static u16 GetFadeColor(ScreenFadeManager *manager, u16 color)

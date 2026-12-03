@@ -171,7 +171,7 @@ static BOOL MessageQueue_IsEmpty(MessageQueue *queue);
 static void UndergroundMap_DrawRadarAndBaseMarkers(UndergroundTopScreenContext *ctx, OtherMarkerData markerData[], Sprite *sprites[]);
 static void UndergroundMap_SetZoom(UndergroundTopScreenContext *ctx, BOOL zoomed);
 static void UndergroundMap_ShowZoom(UndergroundTopScreenContext *ctx, BOOL zoomed);
-static void UndergroundMap_ApplyZoomWindow(void);
+static BOOL UndergroundMap_CanShowZoom(void);
 static void UndergroundMap_UpdateZoom(UndergroundTopScreenContext *ctx);
 static BOOL UndergroundMap_GetMarkerPosition(UndergroundTopScreenContext *ctx, int x, int z, VecFx32 *pos);
 static void UndergroundMap_FetchRadarAndBaseInfo(OtherMarkerData markerData[]);
@@ -292,12 +292,12 @@ static void UndergroundTopScreen_Task(SysTask *sysTask, void *data)
             UndergroundMap_SetZoom(ctx, !ctx->parent->ugMapZoomed);
         }
 
-        BOOL showZoom = ctx->parent->ugMapZoomed && !IsSubScreenWindowFadeActive();
+        BOOL showZoom = ctx->parent->ugMapZoomed && UndergroundMap_CanShowZoom();
 
         if (showZoom != ctx->zoomed) {
             UndergroundMap_ShowZoom(ctx, showZoom);
-        } else if (showZoom) {
-            UndergroundMap_ApplyZoomWindow();
+        } else if (showZoom && !IsSubScreenWindowFadeActive()) {
+            ApplySubScreenWindowSplit();
         }
 
         UndergroundMap_UpdateZoom(ctx);
@@ -312,7 +312,9 @@ static void UndergroundTopScreen_Task(SysTask *sysTask, void *data)
         SpriteList_Update(ctx->spriteList);
         break;
     case TOP_SCREEN_STATE_FINISH_AFTER_TEXT:
-        if (FieldMessage_FinishedPrinting(ctx->printerID)) {
+        SpriteList_Update(ctx->spriteList);
+
+        if (FieldMessage_FinishedPrinting(ctx->printerID) && !IsSubScreenWindowFadeActive()) {
             ctx->state++;
         }
         break;
@@ -329,6 +331,7 @@ static void UndergroundTopScreen_Task(SysTask *sysTask, void *data)
         Window_Remove(&ctx->window);
         Bg_FreeTilemapBuffer(bgConfig, BG_LAYER_SUB_3);
 
+        ClearSubScreenWindowSplit();
         GXS_SetVisibleWnd(GX_WNDMASK_NONE);
         UndergroundTopScreen_FreeBackgrounds(bgConfig);
         MessageQueue_Free(&ctx->messageQueue);
@@ -422,17 +425,14 @@ static void UndergroundMap_FetchHideawayPosition(UndergroundTopScreenContext *ct
 static void UndergroundMap_SetZoom(UndergroundTopScreenContext *ctx, BOOL zoomed)
 {
     ctx->parent->ugMapZoomed = zoomed;
-    UndergroundMap_ShowZoom(ctx, zoomed && !IsSubScreenWindowFadeActive());
+    UndergroundMap_ShowZoom(ctx, zoomed && UndergroundMap_CanShowZoom());
     Bg_LoadToTilemapRect(ctx->bgConfig, BG_LAYER_SUB_3, zoomed ? sZoomOutIndicator : sZoomInIndicator, ZOOM_INDICATOR_X, ZOOM_INDICATOR_Y, ZOOM_INDICATOR_WIDTH, ZOOM_INDICATOR_HEIGHT);
     Bg_CopyTilemapBufferToVRAM(ctx->bgConfig, BG_LAYER_SUB_3);
 }
 
-static void UndergroundMap_ApplyZoomWindow(void)
+static BOOL UndergroundMap_CanShowZoom(void)
 {
-    G2S_SetWnd0Position(ZOOM_VIEW_X, ZOOM_VIEW_Y, ZOOM_VIEW_X + ZOOM_VIEW_WIDTH, ZOOM_VIEW_Y + ZOOM_VIEW_HEIGHT);
-    G2S_SetWnd0InsidePlane(GX_WND_PLANEMASK_BG1 | GX_WND_PLANEMASK_BG3 | GX_WND_PLANEMASK_OBJ, FALSE);
-    G2S_SetWndOutsidePlane(GX_WND_PLANEMASK_BG0 | GX_WND_PLANEMASK_BG3 | GX_WND_PLANEMASK_OBJ, FALSE);
-    GXS_SetVisibleWnd(GX_WNDMASK_W0);
+    return !IsSubScreenWindowFadeActive() || IsSubScreenCircleFadeActive();
 }
 
 static void UndergroundMap_ShowZoom(UndergroundTopScreenContext *ctx, BOOL zoomed)
@@ -442,9 +442,16 @@ static void UndergroundMap_ShowZoom(UndergroundTopScreenContext *ctx, BOOL zoome
         ctx->zoomTileZ = -1;
         ctx->zoomed = TRUE;
         UndergroundMap_UpdateZoom(ctx);
-        UndergroundMap_ApplyZoomWindow();
+        SetSubScreenWindowSplit(ZOOM_VIEW_X, ZOOM_VIEW_Y, ZOOM_VIEW_X + ZOOM_VIEW_WIDTH, ZOOM_VIEW_Y + ZOOM_VIEW_HEIGHT, GX_WND_PLANEMASK_BG1 | GX_WND_PLANEMASK_BG3 | GX_WND_PLANEMASK_OBJ, GX_WND_PLANEMASK_BG0 | GX_WND_PLANEMASK_BG3 | GX_WND_PLANEMASK_OBJ);
+
+        if (!IsSubScreenWindowFadeActive()) {
+            ApplySubScreenWindowSplit();
+        }
+
         GXLayers_EngineBToggleLayers(GX_PLANEMASK_BG1, TRUE);
     } else {
+        ClearSubScreenWindowSplit();
+
         if (!IsSubScreenWindowFadeActive()) {
             GXS_SetVisibleWnd(GX_WNDMASK_NONE);
         }
