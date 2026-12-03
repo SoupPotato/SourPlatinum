@@ -845,6 +845,15 @@ int BattleSystem_GetBackgroundTimeOffset(BattleSystem *battleSys)
     return offset;
 }
 
+int BattleSystem_GetTerrainTimeOffset(BattleSystem *battleSys)
+{
+    if (battleSys->dayTerrainPalette) {
+        return 0;
+    }
+
+    return BattleSystem_GetBackgroundTimeOffset(battleSys);
+}
+
 u8 BattleSystem_IsSlot2WaitingForPartner(BattleSystem *battleSys, int battler, u8 canPickCommand)
 {
     if ((BattleSystem_GetBattlerType(battleSys, battler) == BATTLER_TYPE_PLAYER_SIDE_SLOT_2) && ((battleSys->battleType & BATTLE_TYPE_2vs2) == FALSE)) {

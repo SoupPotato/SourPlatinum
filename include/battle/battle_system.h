@@ -192,6 +192,7 @@ u32 BattleSystem_GetBattleStatusMask(BattleSystem *battleSys);
  */
 enum TimeOfDay BattleSystem_GetTime(BattleSystem *battleSys);
 int BattleSystem_GetBackgroundTimeOffset(BattleSystem *battleSys);
+int BattleSystem_GetTerrainTimeOffset(BattleSystem *battleSys);
 u8 BattleSystem_IsSlot2WaitingForPartner(BattleSystem *battleSys, int battler, u8 param2);
 u16 Battle_FindEvolvingPartyMember(FieldBattleDTO *dto, int *outPartySlot, int *outEvoType);
 u8 BattleSystem_IsInitialized(BattleSystem *battleSys);

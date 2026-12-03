@@ -57,6 +57,7 @@
 #include "gx_layers.h"
 #include "hardware_palette.h"
 #include "heap.h"
+#include "map_header.h"
 #include "math_util.h"
 #include "message.h"
 #include "narc.h"
@@ -1075,6 +1076,7 @@ static void BattleSys_New(BattleSystem *battleSys, FieldBattleDTO *dto)
     battleSys->background = dto->background;
     battleSys->mapHeader = dto->mapLabelTextID;
     battleSys->time = dto->timeOfDay;
+    battleSys->dayTerrainPalette = MapHeader_IsUndergroundHideaway(dto->mapHeaderID);
     battleSys->rulesetMask = dto->rulesetMask;
     battleSys->visitedContestHall = dto->visitedContestHall;
     battleSys->metBebe = dto->metBebe;
