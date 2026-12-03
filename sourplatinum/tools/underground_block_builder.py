@@ -330,6 +330,7 @@ def split_by_line(poly, a, b, c):
 
 SOURCE_DIR = os.path.join(ASSETS, 'source_blocks')
 REGION_MARGIN = 1
+SEAM_TOLERANCE = 0.3
 _SOURCE_CACHE = {}
 
 
@@ -413,6 +414,15 @@ class Block:
         self.faces = []
         self.doors = []
         self.source = source
+        self.before = None
+        self.base_cache = {}
+        self.src_tris = source_tris(source)
+        self.src_buckets = {}
+        for k, tri in enumerate(self.src_tris):
+            lo, hi = tri[5], tri[6]
+            for bx in range(int(math.floor(lo[0] / 32)), int(math.floor(hi[0] / 32)) + 1):
+                for by in range(int(math.floor(lo[1] / 32)), int(math.floor(hi[1] / 32)) + 1):
+                    self.src_buckets.setdefault((bx, by), []).append(k)
         self.door_frames = self.find_doors()
         self.region = self.find_region()
         self.region_rects = self.merge_region()
@@ -435,6 +445,7 @@ class Block:
         if original is None or not source_tris(self.source):
             return {(tx, tz) for tz in range(32) for tx in range(32)}
         before = Block([''.join(r) for r in original], 'source', {k: [''.join(r) for r in v] for k, v in self.nb.items()})
+        self.before = before
         changed = set()
         for tz in range(32):
             for tx in range(32):
@@ -458,7 +469,80 @@ class Block:
                 for dx in range(-REGION_MARGIN, REGION_MARGIN + 1):
                     if 0 <= tx + dx < 32 and 0 <= tz + dz < 32:
                         region.add((tx + dx, tz + dz))
+        return self.grow_region(region)
+
+    def source_lookup(self, x, y, mats):
+        best = None
+        for k in self.src_buckets.get((int(math.floor(x / 32)), int(math.floor(y / 32))), ()):
+            m, cos, uvs, cols, n, lo, hi = self.src_tris[k]
+            if m not in mats or x < lo[0] - 1e-3 or x > hi[0] + 1e-3 or y < lo[1] - 1e-3 or y > hi[1] + 1e-3:
+                continue
+            a, b, c = cos
+            den = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
+            if abs(den) < 1e-9:
+                continue
+            w1 = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / den
+            w2 = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / den
+            w3 = 1.0 - w1 - w2
+            if min(w1, w2, w3) < -1e-5:
+                continue
+            z = w1 * a[2] + w2 * b[2] + w3 * c[2]
+            if best is None or z > best[0]:
+                best = (z, w1 * cols[0][0] + w2 * cols[1][0] + w3 * cols[2][0])
+        return best
+
+    def source_differs(self, tx, tz):
+        x0, x1, y0, y1 = self.tile_rect(tx, tz)
+        for i in range(9):
+            for j in range(9):
+                x = x0 + (x1 - x0) * i / 8
+                y = y0 + (y1 - y0) * j / 8
+                hit = self.source_lookup(x, y, ('ug_map_wall', 'ug_map_ground'))
+                if hit is not None and abs(hit[0] - self.height(x, y)) > SEAM_TOLERANCE:
+                    return True
+        return False
+
+    def grow_region(self, region):
+        if not region or len(region) == 32 * 32:
+            return region
+        differs = {}
+        grown = True
+        while grown:
+            grown = False
+            for tx, tz in sorted(region):
+                for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    nx, nz = tx + dx, tz + dz
+                    if not (0 <= nx < 32 and 0 <= nz < 32) or (nx, nz) in region:
+                        continue
+                    if (nx, nz) not in differs:
+                        differs[(nx, nz)] = self.source_differs(nx, nz)
+                    if differs[(nx, nz)]:
+                        region.add((nx, nz))
+                        grown = True
         return region
+
+    def floor_base(self, x, y):
+        if not self.src_tris or self.before is None:
+            return 1.0
+        key = (round(x, 2), round(y, 2))
+        if key in self.base_cache:
+            return self.base_cache[key]
+        value = 1.0
+        for r in (0.0, 4.0, 8.0, 16.0, 24.0, 32.0, 48.0):
+            pts = [(x, y)] if r == 0 else [(x + r * math.cos(a * math.pi / 4), y + r * math.sin(a * math.pi / 4)) for a in range(8)]
+            vals = []
+            for px, py in pts:
+                if not (-HALF < px < HALF and -HALF < py < HALF):
+                    continue
+                hit = self.source_lookup(px, py, ('ug_map_ground',))
+                if hit is None or abs(hit[0] - FLOOR) > 0.05:
+                    continue
+                vals.append(hit[1] / self.before.floor_shade(px, py)[0])
+            if vals:
+                value = min(1.0, sum(vals) / len(vals))
+                break
+        self.base_cache[key] = value
+        return value
 
     def merge_region(self):
         rects, left = [], set(self.region)
@@ -510,14 +594,21 @@ class Block:
             if dot(n, n) < 1e-12:
                 continue
             new_uvs, new_cols = list(uvs), list(cols)
+            missed, matched = [], []
             for i, p in enumerate(pts):
                 hit = self.match_vertex(mat, p, n)
                 if hit is None:
+                    missed.append(i)
                     continue
                 uv, c, inside = hit
                 new_uvs[i] = uv
                 if mat != 'ug_map_ground' or (inside and abs(c[0] - cols[i][0]) < GROUND_MATCH):
                     new_cols[i] = c
+                    matched.append(c)
+            if mat == 'ug_map_wall' and matched:
+                avg = tuple(sum(c[j] for c in matched) / len(matched) for j in range(3))
+                for i in missed:
+                    new_cols[i] = avg
             self.faces[k] = (mat, pts, new_uvs, new_cols)
 
     def keep_source(self):
@@ -816,7 +907,13 @@ class Block:
             return
         if flat and abs(zs[0] - FLOOR) < 0.05:
             uvs = [sample('ug_map_ground', (p[0], p[1], FLOOR), (0, 0, 1))[0] for p in pts]
-            self.add_face('ug_map_ground', pts, (0, 0, 1), uvs, [self.floor_shade(p[0] + (sum(q[0] for q in pts) / len(pts) - p[0]) * 0.001, p[1] + (sum(q[1] for q in pts) / len(pts) - p[1]) * 0.001) for p in pts])
+            cx = sum(q[0] for q in pts) / len(pts)
+            cy = sum(q[1] for q in pts) / len(pts)
+            cols = []
+            for p in pts:
+                v = self.floor_shade(p[0] + (cx - p[0]) * 0.001, p[1] + (cy - p[1]) * 0.001)[0] * self.floor_base(p[0] + (cx - p[0]) * 0.05, p[1] + (cy - p[1]) * 0.05)
+                cols.append((v, v, v))
+            self.add_face('ug_map_ground', pts, (0, 0, 1), uvs, cols)
             return
         n = tri_normal(pts[0], pts[1], pts[2])
         if n[2] < 0:
