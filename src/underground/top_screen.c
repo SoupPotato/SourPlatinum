@@ -15,15 +15,18 @@
 #include "bg_window.h"
 #include "comm_player_manager.h"
 #include "communication_system.h"
+#include "field_map_change.h"
 #include "field_message.h"
 #include "graphics.h"
 #include "gx_layers.h"
 #include "heap.h"
+#include "map_object_move.h"
 #include "math_util.h"
 #include "narc.h"
 #include "player_avatar.h"
 #include "render_window.h"
 #include "screen_fade.h"
+#include "sound_playback.h"
 #include "sprite.h"
 #include "sprite_resource.h"
 #include "sprite_transfer.h"
@@ -60,6 +63,25 @@
 #define ZOOM_MAP_TILES     60
 #define ZOOM_MAP_PIXELS    (ZOOM_MAP_TILES * TILE_WIDTH_PIXELS)
 #define ZOOM_TOGGLE_BUTTON PAD_BUTTON_R
+
+#define ZOOM_INDICATOR_X      25
+#define ZOOM_INDICATOR_Y      0
+#define ZOOM_INDICATOR_WIDTH  7
+#define ZOOM_INDICATOR_HEIGHT 4
+
+static const u16 sZoomInIndicator[ZOOM_INDICATOR_WIDTH * ZOOM_INDICATOR_HEIGHT] = {
+    0x0000, 0x5168, 0x5169, 0x516A, 0x516B, 0x0000, 0x0000,
+    0x0000, 0x516C, 0x516D, 0x516E, 0x516F, 0x0000, 0x0000,
+    0x5170, 0x5171, 0x5172, 0x5173, 0x5174, 0x5175, 0x5176,
+    0x5177, 0x5178, 0x5179, 0x517A, 0x517B, 0x517C, 0x517D,
+};
+
+static const u16 sZoomOutIndicator[ZOOM_INDICATOR_WIDTH * ZOOM_INDICATOR_HEIGHT] = {
+    0x0000, 0x5168, 0x5169, 0x516A, 0x516B, 0x0000, 0x0000,
+    0x0000, 0x516C, 0x516D, 0x516E, 0x516F, 0x0000, 0x0000,
+    0x517E, 0x517F, 0x5180, 0x5181, 0x5182, 0x5183, 0x5184,
+    0x5185, 0x5186, 0x5187, 0x5188, 0x5189, 0x518A, 0x518B,
+};
 
 enum TopScreenState {
     TOP_SCREEN_STATE_INIT = 0,
@@ -148,12 +170,13 @@ static String *MessageQueue_Dequeue(MessageQueue *queue);
 static BOOL MessageQueue_IsEmpty(MessageQueue *queue);
 static void UndergroundMap_DrawRadarAndBaseMarkers(UndergroundTopScreenContext *ctx, OtherMarkerData markerData[], Sprite *sprites[]);
 static void UndergroundMap_SetZoom(UndergroundTopScreenContext *ctx, BOOL zoomed);
+static void UndergroundMap_ShowZoom(UndergroundTopScreenContext *ctx, BOOL zoomed);
+static void UndergroundMap_ApplyZoomWindow(void);
 static void UndergroundMap_UpdateZoom(UndergroundTopScreenContext *ctx);
 static BOOL UndergroundMap_GetMarkerPosition(UndergroundTopScreenContext *ctx, int x, int z, VecFx32 *pos);
 static void UndergroundMap_FetchRadarAndBaseInfo(OtherMarkerData markerData[]);
 
 static UndergroundTopScreenContext *sUnused;
-static BOOL sZoomed = FALSE;
 
 static void UndergroundTopScreen_Task(SysTask *sysTask, void *data)
 {
@@ -224,6 +247,7 @@ static void UndergroundTopScreen_Task(SysTask *sysTask, void *data)
             Sprite_SetAnimateFlag(ctx->otherMarkerSprites[i], TRUE);
             Sprite_SetDrawFlag(ctx->otherMarkerSprites[i], FALSE);
             Sprite_SetAnim(ctx->otherMarkerSprites[i], MARKER_ANIM_PINK_DOT_UNUSED); // overwritten before it can be displayed
+            ctx->otherMarkers[i].prevAnimID = 0;
         }
 
         GXLayers_EngineBToggleLayers(GX_PLANEMASK_OBJ, TRUE);
@@ -239,10 +263,13 @@ static void UndergroundTopScreen_Task(SysTask *sysTask, void *data)
         GXLayers_EngineBToggleLayers(GX_PLANEMASK_BG0, TRUE);
         Bg_MaskPalette(BG_LAYER_SUB_0, 0);
 
-        if (sZoomed) {
-            UndergroundMap_SetZoom(ctx, TRUE);
+        if (ctx->inHideaway) {
+            UndergroundMap_FetchHideawayPosition(ctx);
+        } else {
+            UndergroundMap_FetchPlayerPositions(ctx->parent->playerAvatar, ctx->playerCoords, ctx->playerMarkers);
         }
 
+        UndergroundMap_SetZoom(ctx, ctx->parent->ugMapZoomed);
         ctx->state++;
         break;
     case TOP_SCREEN_STATE_FRAME_DELAY_2:
@@ -261,7 +288,16 @@ static void UndergroundTopScreen_Task(SysTask *sysTask, void *data)
         }
 
         if (JOY_NEW(ZOOM_TOGGLE_BUTTON)) {
-            UndergroundMap_SetZoom(ctx, !ctx->zoomed);
+            Sound_PlayEffect(SEQ_SE_DP_DECIDE_sseq);
+            UndergroundMap_SetZoom(ctx, !ctx->parent->ugMapZoomed);
+        }
+
+        BOOL showZoom = ctx->parent->ugMapZoomed && !IsSubScreenWindowFadeActive();
+
+        if (showZoom != ctx->zoomed) {
+            UndergroundMap_ShowZoom(ctx, showZoom);
+        } else if (showZoom) {
+            UndergroundMap_ApplyZoomWindow();
         }
 
         UndergroundMap_UpdateZoom(ctx);
@@ -367,8 +403,17 @@ static void UndergroundMap_FetchHideawayPosition(UndergroundTopScreenContext *ct
         ctx->playerMarkers[netID].lifetime = 0;
     }
 
-    ctx->playerCoords[0].x = *VarsFlags_GetVarAddress(varsFlags, VAR_HIDEAWAY_RETURN_X);
-    ctx->playerCoords[0].z = *VarsFlags_GetVarAddress(varsFlags, VAR_HIDEAWAY_RETURN_Z);
+    int x = *VarsFlags_GetVarAddress(varsFlags, VAR_HIDEAWAY_RETURN_X);
+    int z = *VarsFlags_GetVarAddress(varsFlags, VAR_HIDEAWAY_RETURN_Z);
+    int dir = *VarsFlags_GetVarAddress(varsFlags, VAR_HIDEAWAY_RETURN_DIR);
+    const HideawayEntrance *entrance = FieldMapChange_GetHideawayEntrance(x - MapObject_GetDxFromDir(dir), z - MapObject_GetDzFromDir(dir));
+
+    if (entrance != NULL) {
+        FieldMapChange_GetHideawayMapPosition(entrance, &x, &z);
+    }
+
+    ctx->playerCoords[0].x = x;
+    ctx->playerCoords[0].z = z;
     ctx->playerMarkers[0].x = ctx->playerCoords[0].x - UNDERGROUND_MAIN_AREA_START_X;
     ctx->playerMarkers[0].z = ctx->playerCoords[0].z - UNDERGROUND_MAIN_AREA_START_Z;
     ctx->playerMarkers[0].lifetime = 60;
@@ -376,23 +421,37 @@ static void UndergroundMap_FetchHideawayPosition(UndergroundTopScreenContext *ct
 
 static void UndergroundMap_SetZoom(UndergroundTopScreenContext *ctx, BOOL zoomed)
 {
+    ctx->parent->ugMapZoomed = zoomed;
+    UndergroundMap_ShowZoom(ctx, zoomed && !IsSubScreenWindowFadeActive());
+    Bg_LoadToTilemapRect(ctx->bgConfig, BG_LAYER_SUB_3, zoomed ? sZoomOutIndicator : sZoomInIndicator, ZOOM_INDICATOR_X, ZOOM_INDICATOR_Y, ZOOM_INDICATOR_WIDTH, ZOOM_INDICATOR_HEIGHT);
+    Bg_CopyTilemapBufferToVRAM(ctx->bgConfig, BG_LAYER_SUB_3);
+}
+
+static void UndergroundMap_ApplyZoomWindow(void)
+{
+    G2S_SetWnd0Position(ZOOM_VIEW_X, ZOOM_VIEW_Y, ZOOM_VIEW_X + ZOOM_VIEW_WIDTH, ZOOM_VIEW_Y + ZOOM_VIEW_HEIGHT);
+    G2S_SetWnd0InsidePlane(GX_WND_PLANEMASK_BG1 | GX_WND_PLANEMASK_BG3 | GX_WND_PLANEMASK_OBJ, FALSE);
+    G2S_SetWndOutsidePlane(GX_WND_PLANEMASK_BG0 | GX_WND_PLANEMASK_BG3 | GX_WND_PLANEMASK_OBJ, FALSE);
+    GXS_SetVisibleWnd(GX_WNDMASK_W0);
+}
+
+static void UndergroundMap_ShowZoom(UndergroundTopScreenContext *ctx, BOOL zoomed)
+{
     if (zoomed) {
         ctx->zoomTileX = -1;
         ctx->zoomTileZ = -1;
         ctx->zoomed = TRUE;
         UndergroundMap_UpdateZoom(ctx);
-        G2S_SetWnd0Position(ZOOM_VIEW_X, ZOOM_VIEW_Y, ZOOM_VIEW_X + ZOOM_VIEW_WIDTH, ZOOM_VIEW_Y + ZOOM_VIEW_HEIGHT);
-        G2S_SetWnd0InsidePlane(GX_WND_PLANEMASK_BG1 | GX_WND_PLANEMASK_BG3 | GX_WND_PLANEMASK_OBJ, FALSE);
-        G2S_SetWndOutsidePlane(GX_WND_PLANEMASK_BG0 | GX_WND_PLANEMASK_BG3 | GX_WND_PLANEMASK_OBJ, FALSE);
-        GXS_SetVisibleWnd(GX_WNDMASK_W0);
+        UndergroundMap_ApplyZoomWindow();
         GXLayers_EngineBToggleLayers(GX_PLANEMASK_BG1, TRUE);
     } else {
-        GXS_SetVisibleWnd(GX_WNDMASK_NONE);
+        if (!IsSubScreenWindowFadeActive()) {
+            GXS_SetVisibleWnd(GX_WNDMASK_NONE);
+        }
+
         GXLayers_EngineBToggleLayers(GX_PLANEMASK_BG1, FALSE);
         ctx->zoomed = FALSE;
     }
-
-    sZoomed = zoomed;
 }
 
 static void UndergroundMap_UpdateZoom(UndergroundTopScreenContext *ctx)
@@ -522,11 +581,14 @@ static void UndergroundMap_DrawRadarAndBaseMarkers(UndergroundTopScreenContext *
             }
 
             Sprite_SetDrawFlag(sprites[i], markerData[i].animID != 0);
+            markerData[i].prevAnimID = markerData[i].animID;
         } else {
             Sprite_SetDrawFlag(sprites[i], FALSE);
-        }
 
-        markerData[i].prevAnimID = markerData[i].animID;
+            if (markerData[i].x == 0 || markerData[i].animID == 0) {
+                markerData[i].prevAnimID = 0;
+            }
+        }
     }
 }
 
@@ -674,6 +736,7 @@ static void UndergroundTopScreen_InitBackgrounds(BgConfig *bgConfig, Window *win
 static void UndergroundMap_InitSpriteResources(UndergroundTopScreenContext *ctx)
 {
     ctx->spriteList = SpriteList_InitRendering(MAX_CONNECTED_PLAYERS + MAX_RADAR_BLIPS + 1, &ctx->g2dRenderer, HEAP_ID_FIELD1);
+    SetMainScreenViewRect(&ctx->g2dRenderer, 0, -FX32_CONST(HW_LCD_HEIGHT * 4));
 
     for (int resourceType = SPRITE_RESOURCE_CHAR; resourceType < MAX_SPRITE_RESOURCE_GEN4; resourceType++) {
         ctx->spriteResourceCollection[resourceType] = SpriteResourceCollection_New(1, resourceType, HEAP_ID_FIELD1);

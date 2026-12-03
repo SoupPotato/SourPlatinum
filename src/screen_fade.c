@@ -167,6 +167,15 @@ BOOL IsScreenFadeDone(void)
     return !sScreenFadeManager.active;
 }
 
+BOOL IsSubScreenWindowFadeActive(void)
+{
+    if (sScreenFadeManager.hblanks.running[DS_SCREEN_SUB]) {
+        return TRUE;
+    }
+
+    return sScreenFadeManager.active && sScreenFadeManager.screen.existsSub && sScreenFadeManager.subScreenFade.method == FADE_BY_WINDOW;
+}
+
 void FinishScreenFade(void)
 {
     DisableScreenHBlank(&sScreenFadeManager.hblanks, DS_SCREEN_MAIN);

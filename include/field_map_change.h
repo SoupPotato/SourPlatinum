@@ -60,6 +60,7 @@ typedef struct HideawayEntrance {
 
 const HideawayEntrance *FieldMapChange_GetHideawayEntrance(int x, int z);
 const HideawayEntrance *FieldMapChange_GetAnyHideawayEntrance(void);
+void FieldMapChange_GetHideawayMapPosition(const HideawayEntrance *entrance, int *x, int *z);
 void FieldSystem_StartEnterHideaway(FieldSystem *fieldSystem, const HideawayEntrance *entrance);
 void FieldTask_ReturnToUndergroundFromHideaway(FieldTask *task, int exitDir);
 BOOL FieldTask_MapChangeToUnderground(FieldTask *task);

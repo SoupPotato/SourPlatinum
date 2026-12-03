@@ -1113,6 +1113,7 @@ typedef struct HideawayDoorContext {
 } HideawayDoorContext;
 
 #define HIDEAWAY_RETURN_DELAY 1
+#define HIDEAWAY_MAP_ROOM_HALF_SIZE 10
 
 static BOOL FieldTask_EnterHideaway(FieldTask *task)
 {
@@ -1188,6 +1189,30 @@ const HideawayEntrance *FieldMapChange_GetHideawayEntrance(int x, int z)
     }
 
     return NULL;
+}
+
+void FieldMapChange_GetHideawayMapPosition(const HideawayEntrance *entrance, int *x, int *z)
+{
+    BOOL foundX = FALSE, foundZ = FALSE;
+
+    *x = entrance->x - MapObject_GetDxFromDir(entrance->side) * HIDEAWAY_MAP_ROOM_HALF_SIZE;
+    *z = entrance->z - MapObject_GetDzFromDir(entrance->side) * HIDEAWAY_MAP_ROOM_HALF_SIZE;
+
+    for (int i = 0; i < NELEMS(sHideawayEntrances); i++) {
+        const HideawayEntrance *door = &sHideawayEntrances[i];
+
+        if (door->cell != entrance->cell || door->mapHeaderID != entrance->mapHeaderID) {
+            continue;
+        }
+
+        if (!foundX && (door->side == DIR_NORTH || door->side == DIR_SOUTH)) {
+            *x = door->x;
+            foundX = TRUE;
+        } else if (!foundZ && (door->side == DIR_WEST || door->side == DIR_EAST)) {
+            *z = door->z;
+            foundZ = TRUE;
+        }
+    }
 }
 
 const HideawayEntrance *FieldMapChange_GetAnyHideawayEntrance(void)
