@@ -11,6 +11,7 @@ pokeplatinum_c = files(
     'main.c',
     'map_header.c',
     'move_table.c',
+    'twl_boot.c',
     'narc.c',
     'party.c',
     'poffin.c',
