@@ -2156,10 +2156,8 @@ void BattleAnimScriptFunc_NightShadeDefender(BattleAnimSystem *system)
 
     int dir = BattleAnimUtil_GetTransformDirectionX(ctx->battleAnimSys, BattleAnimSystem_GetDefender(ctx->battleAnimSys));
 
-    // BUG: This should be
-    // ctx->shake.data[XY_PARAM_SHAKE_EXTENT_X] *= dir;
-    // ctx->shake.data[XY_PARAM_SHAKE_PREV_X] *= dir;
-    ctx->shake.x += dir;
+    ctx->shake.data[XY_PARAM_SHAKE_EXTENT_X] *= dir;
+    ctx->shake.data[XY_PARAM_SHAKE_PREV_X] *= dir;
 
     PokemonSprite_StartFade(
         ctx->defenderSprite,
