@@ -175,7 +175,11 @@ ValleyWindworksOutside_OnFrame_Looker:
     PlayDoorCloseAnimation ANIMATION_TAG_DOOR_1
     WaitForAnimation ANIMATION_TAG_DOOR_1
     UnloadAnimation ANIMATION_TAG_DOOR_1
+    GetDayOfWeek VAR_RESULT
+    GoToIfEq VAR_RESULT, DAY_OF_WEEK_FRIDAY, ValleyWindworksOutside_DrifloonFloatsIn
+ValleyWindworksOutside_WaitForLooker:
     WaitTime 120, VAR_RESULT
+ValleyWindworksOutside_LookerComesOut:
     LoadDoorAnimation 7, 20, 19, 14, ANIMATION_TAG_DOOR_1
     PlayDoorOpenAnimation ANIMATION_TAG_DOOR_1
     WaitForAnimation ANIMATION_TAG_DOOR_1
@@ -195,6 +199,27 @@ ValleyWindworksOutside_OnFrame_Looker:
     SetVar VAR_VALLEY_WINDWORKS_LOOKER_STATE, 2
     ReleaseAll
     End
+
+ValleyWindworksOutside_DrifloonFloatsIn:
+    GoToIfUnset FLAG_HIDE_VALLEY_WINDWORKS_OUTSIDE_DRIFLOON, ValleyWindworksOutside_WaitForLooker
+    SetObjectEventPos LOCALID_DRIFLOON, 233, 661
+    ClearFlag FLAG_HIDE_VALLEY_WINDWORKS_OUTSIDE_DRIFLOON
+    ClearFlag FLAG_DAILY_WON_AGAINST_VALLEY_WINDWORKS_OUTSIDE_DRIFLOON
+    AddObject LOCALID_DRIFLOON
+    ApplyMovement LOCALID_DRIFLOON, ValleyWindworksOutside_Movement_DrifloonFloatIn
+    WaitMovement
+    SetObjectEventPos LOCALID_DRIFLOON, 241, 660
+    WaitTime 30, VAR_RESULT
+    GoTo ValleyWindworksOutside_LookerComesOut
+
+    .balign 4, 0
+ValleyWindworksOutside_Movement_DrifloonFloatIn:
+    WalkSlowEast 4
+    WalkSlowNorth
+    WalkSlowEast 4
+    Delay8
+    FaceSouth
+    EndMovement
 
     .balign 4, 0
 ValleyWindworksOutside_Movement_PlayerFaceLookerWest:
