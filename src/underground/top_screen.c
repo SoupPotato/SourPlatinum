@@ -67,20 +67,11 @@
 #define ZOOM_INDICATOR_X      25
 #define ZOOM_INDICATOR_Y      0
 #define ZOOM_INDICATOR_WIDTH  7
-#define ZOOM_INDICATOR_HEIGHT 4
+#define ZOOM_INDICATOR_HEIGHT 2
 
-static const u16 sZoomInIndicator[ZOOM_INDICATOR_WIDTH * ZOOM_INDICATOR_HEIGHT] = {
-    0x0000, 0x5168, 0x5169, 0x516A, 0x516B, 0x0000, 0x0000,
-    0x0000, 0x516C, 0x516D, 0x516E, 0x516F, 0x0000, 0x0000,
-    0x5170, 0x5171, 0x5172, 0x5173, 0x5174, 0x5175, 0x5176,
-    0x5177, 0x5178, 0x5179, 0x517A, 0x517B, 0x517C, 0x517D,
-};
-
-static const u16 sZoomOutIndicator[ZOOM_INDICATOR_WIDTH * ZOOM_INDICATOR_HEIGHT] = {
-    0x0000, 0x5168, 0x5169, 0x516A, 0x516B, 0x0000, 0x0000,
-    0x0000, 0x516C, 0x516D, 0x516E, 0x516F, 0x0000, 0x0000,
-    0x517E, 0x517F, 0x5180, 0x5181, 0x5182, 0x5183, 0x5184,
-    0x5185, 0x5186, 0x5187, 0x5188, 0x5189, 0x518A, 0x518B,
+static const u16 sZoomIndicator[ZOOM_INDICATOR_WIDTH * ZOOM_INDICATOR_HEIGHT] = {
+    0x5168, 0x5169, 0x516A, 0x516B, 0x516C, 0x516D, 0x516E,
+    0x516F, 0x5170, 0x5171, 0x5172, 0x5173, 0x5174, 0x5175,
 };
 
 enum TopScreenState {
@@ -426,7 +417,7 @@ static void UndergroundMap_SetZoom(UndergroundTopScreenContext *ctx, BOOL zoomed
 {
     ctx->parent->ugMapZoomed = zoomed;
     UndergroundMap_ShowZoom(ctx, zoomed && UndergroundMap_CanShowZoom());
-    Bg_LoadToTilemapRect(ctx->bgConfig, BG_LAYER_SUB_3, zoomed ? sZoomOutIndicator : sZoomInIndicator, ZOOM_INDICATOR_X, ZOOM_INDICATOR_Y, ZOOM_INDICATOR_WIDTH, ZOOM_INDICATOR_HEIGHT);
+    Bg_LoadToTilemapRect(ctx->bgConfig, BG_LAYER_SUB_3, sZoomIndicator, ZOOM_INDICATOR_X, ZOOM_INDICATOR_Y, ZOOM_INDICATOR_WIDTH, ZOOM_INDICATOR_HEIGHT);
     Bg_CopyTilemapBufferToVRAM(ctx->bgConfig, BG_LAYER_SUB_3);
 }
 
