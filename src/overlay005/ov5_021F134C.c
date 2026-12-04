@@ -273,7 +273,7 @@ static void ov5_021F1670(OverworldAnimManager *param0, void *param1)
 {
     UnkStruct_ov5_021F15B4 *v0 = param1;
 
-    if (v0->unk_0C == 0) {
+    if (v0->unk_0C == 0 && MapObject_CheckStatusFlag(v0->unk_14.unk_08, MAP_OBJ_STATUS_HIDE | MAP_OBJ_STATUS_HIDE_SHADOW) == 0) {
         VecFx32 v1, v2;
         MtxFx33 v3 = { FX32_ONE, 0, 0, 0, FX32_ONE, 0, 0, 0, FX32_ONE };
         Simple3DRenderObj *v4 = &v0->unk_14.unk_04->unk_64[0];
