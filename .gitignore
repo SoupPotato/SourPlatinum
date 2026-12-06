@@ -45,6 +45,9 @@ cmake-build-debug/
 # For decomp.me
 ctx.c
 
+# Local console dumps
+/sourplatinum/local/
+
 # Working files
 overlays/*/module_*.s
 overlays/*/module_*.sbin

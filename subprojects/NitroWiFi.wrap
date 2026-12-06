@@ -4,6 +4,8 @@ revision = e6048fc294480831e154b3d53205d6cbda1775cd
 depth = 1
 directory = NitroWiFi-2.1.30003
 
+diff_files = NitroWiFi_patch/twl-wifi-hooks.patch
+
 [provide]
 dependency_names = NitroWiFi
 

@@ -14,6 +14,7 @@
 #include "main_menu/main_menu_util.h"
 #include "main_menu/ov97_02235D18.h"
 #include "main_menu/ranger_link.h"
+#include "main_menu/twl_wifi_settings.h"
 #include "savedata/save_table.h"
 
 #include "bg_window.h"
@@ -46,6 +47,7 @@
 #include "system_data.h"
 #include "text.h"
 #include "trainer_info.h"
+#include "twl_wifi.h"
 #include "unk_0209A74C.h"
 #include "vram_transfer.h"
 
@@ -1318,7 +1320,12 @@ static void EnqueueNextApplication(MainMenuAppData *appData)
         break;
     case NEXT_APP_WFC_SETTINGS:
         Sound_StopWaveOutAndSequences();
-        EnqueueApplication(FS_OVERLAY_ID_NONE, &gRebootIntoWFCSettingsAppTemplate);
+
+        if (TwlWifi_IsAvailable()) {
+            EnqueueApplication(FS_OVERLAY_ID(main_menu), &gTwlWifiSettingsAppTemplate);
+        } else {
+            EnqueueApplication(FS_OVERLAY_ID_NONE, &gRebootIntoWFCSettingsAppTemplate);
+        }
         break;
     case NEXT_APP_WII_MSG_SETTINGS:
         Sound_StopWaveOutAndSequences();
