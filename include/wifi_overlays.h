@@ -5,6 +5,7 @@
 
 void Overlay_LoadWFCOverlay(void);
 void Overlay_UnloadWFCOverlay(void);
+BOOL Overlay_IsWFCOverlayLoaded(void);
 void Overlay_LoadWFCSettingsOverlay(void);
 void Overlay_UnloadWFCSettingsOverlay(void);
 void Overlay_LoadHttpOverlay(void);

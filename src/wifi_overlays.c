@@ -15,14 +15,23 @@ FS_EXTERN_OVERLAY(nintendo_wfc);
 FS_EXTERN_OVERLAY(wfc_settings);
 FS_EXTERN_OVERLAY(http);
 
+static BOOL sWFCOverlayLoaded;
+
 void Overlay_LoadWFCOverlay(void)
 {
     Overlay_LoadByID(FS_OVERLAY_ID(nintendo_wfc), OVERLAY_LOAD_ASYNC);
+    sWFCOverlayLoaded = TRUE;
 }
 
 void Overlay_UnloadWFCOverlay(void)
 {
     Overlay_UnloadByID(FS_OVERLAY_ID(nintendo_wfc));
+    sWFCOverlayLoaded = FALSE;
+}
+
+BOOL Overlay_IsWFCOverlayLoaded(void)
+{
+    return sWFCOverlayLoaded;
 }
 
 void Overlay_LoadWFCSettingsOverlay(void)
