@@ -640,7 +640,6 @@ static BOOL FieldMap_Exit(ApplicationManager *appMan, int *param1)
             BerryPatchManager_Free(fieldSystem->unk_04->berryPatchManager);
             FogManager_Free(&fieldSystem->fogMan);
             ModelAttributes_Free(&fieldSystem->areaModelAttrs);
-            ov5_021D1570();
             ov5_021D1524(fieldSystem->bgConfig);
             FieldSystem_EndBottomScreen(fieldSystem);
             (*param1)++;
@@ -648,6 +647,7 @@ static BOOL FieldMap_Exit(ApplicationManager *appMan, int *param1)
         break;
     case 2:
         if (FieldSystem_IsBottomScreenDone(fieldSystem)) {
+            ov5_021D1570();
             ov5_021D15E8();
             BillboardLists_Delete();
             VramTransfer_Free();
