@@ -43,12 +43,21 @@ ValleyWindworksOutside_OnLoad:
     CallIfSet FLAG_UNLOCKED_VALLEY_WINDWORKS_DOOR, ValleyWindworksOutside_RemoveBgEventDoor
     CallIfUnset FLAG_UNLOCKED_VALLEY_WINDWORKS_DOOR, ValleyWindworksOutside_RemoveWarpValleyWindworksBuilding
     GoToIfSet FLAG_MAP_LOCAL_REMOVE_OBJECT, ValleyWindworksOutside_RemoveDrifloon
+    GoToIfSet FLAG_HIDE_VALLEY_WINDWORKS_OUTSIDE_DRIFLOON, ValleyWindworksOutside_OnLoadEnd
+    GetDayOfWeek VAR_MAP_LOCAL_0x00
+    GoToIfNe VAR_MAP_LOCAL_0x00, DAY_OF_WEEK_FRIDAY, ValleyWindworksOutside_RemoveDrifloonNotFriday
+ValleyWindworksOutside_OnLoadEnd:
     End
 
 ValleyWindworksOutside_RemoveDrifloon:
     SetFlag FLAG_HIDE_VALLEY_WINDWORKS_OUTSIDE_DRIFLOON
     RemoveObject LOCALID_DRIFLOON
     ClearFlag FLAG_MAP_LOCAL_REMOVE_OBJECT
+    End
+
+ValleyWindworksOutside_RemoveDrifloonNotFriday:
+    SetFlag FLAG_HIDE_VALLEY_WINDWORKS_OUTSIDE_DRIFLOON
+    RemoveObject LOCALID_DRIFLOON
     End
 
 ValleyWindworksOutside_RemoveBgEventDoor:
