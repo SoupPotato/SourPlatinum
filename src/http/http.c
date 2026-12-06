@@ -3,6 +3,7 @@
 #include <dwc.h>
 
 #include "http/http_b64.h"
+#include "twl_dwc.h"
 
 #define HASH_SIZE 20
 
@@ -209,9 +210,13 @@ void HTTP_Init(void)
 
 int HTTP_PrepareRequest(const u8 *url, int dwcProfileID, const void *data, int dataSize, u8 *response, int maxResponseLength)
 {
+    char urlBuf[128];
+
     if (sHttpData.readyState != 2) {
         return HTTP_PREPARE_STATUS_NOT_READY;
     }
+
+    url = (const u8 *)DWCi_Twl_RewriteUrl((const char *)url, urlBuf, sizeof(urlBuf));
 
     sHttpData.dwcProfileID = dwcProfileID;
     sHttpData.data = (void *)data;
