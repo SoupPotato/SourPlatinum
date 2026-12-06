@@ -22,6 +22,8 @@
 #define SP_DEBUG_REGISTER_FIELD_MOVES_APP 0
 
 // Debug switches for tracking down visual problems (1 = on, the normal setting).
+#define SP_DEBUG_TWL_WIFI_TEST 0
+
 #define SP_DEBUG_NATIVE_TASKS 1 // move animation tasks that run on every tick
 #define SP_DEBUG_PARTICLES_60 1 // simulate particles at 60 Hz
 #define SP_DEBUG_REDRAW_3D    1 // resubmit the 3D scene (Pokemon sprites, particles) on the in-between ticks

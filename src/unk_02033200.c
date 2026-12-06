@@ -17,6 +17,8 @@
 #include "system.h"
 #include "trainer_info.h"
 #include "unk_0203266C.h"
+#include "twl_wifi.h"
+#include "wifi_overlays.h"
 #include "wireless_manager.h"
 
 typedef struct {
@@ -198,10 +200,19 @@ static void WirelessDriver_ShutdownCallback(void *param0, WVRResult param1)
     SleepUnlock(4);
 }
 
+static BOOL sWirelessDriverSkipped;
+
 void WirelessDriver_Init(void)
 {
     SleepLock(4);
 
+    if (TwlWifi_IsAvailable() && Overlay_IsWFCOverlayLoaded()) {
+        sWirelessDriverSkipped = TRUE;
+        sWirelessDriverStatus = WIRELESS_DRIVER_STATUS_CONNECTED;
+        return;
+    }
+
+    sWirelessDriverSkipped = FALSE;
     sWirelessDriverStatus = WIRELESS_DRIVER_STATUS_CONNECTING;
 
     if (WVR_RESULT_OPERATING != WVR_StartUpAsync(GX_VRAM_ARM7_128_D, WirelessDriver_InitCallback, NULL)) {
@@ -223,6 +234,12 @@ BOOL WirelessDriver_Initialized(void)
 
 void WirelessDriver_Shutdown(void)
 {
+    if (sWirelessDriverSkipped) {
+        sWirelessDriverSkipped = FALSE;
+        WirelessDriver_ShutdownCallback(NULL, WVR_RESULT_SUCCESS);
+        return;
+    }
+
     WVR_TerminateAsync(WirelessDriver_ShutdownCallback, NULL);
 }
 
