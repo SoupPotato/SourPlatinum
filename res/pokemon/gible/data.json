@@ -34,16 +34,16 @@
     "icon_palette": 0,
     "learnset": {
         "by_level": [
-            [ 1, "MOVE_SAND_TOMB" ],
-            [ 3, "MOVE_TACKLE" ],
-            [ 7, "MOVE_SAND_ATTACK" ],
-            [ 11, "MOVE_DRAGON_BREATH" ],
+            [ 1, "MOVE_TACKLE" ],
+            [ 3, "MOVE_SAND_ATTACK" ],
+            [ 7, "MOVE_DRAGON_RAGE" ],
+            [ 11, "MOVE_SANDSTORM" ],
             [ 13, "MOVE_BITE" ],
-            [ 19, "MOVE_SLASH" ],
-            [ 23, "MOVE_SANDSTORM" ],
-            [ 27, "MOVE_DRAGON_CLAW" ],
-            [ 31, "MOVE_DIG" ],
-            [ 33, "MOVE_TAKE_DOWN" ],
+            [ 19, "MOVE_TAKE_DOWN" ],
+            [ 23, "MOVE_SAND_TOMB" ],
+            [ 27, "MOVE_SLASH" ],
+            [ 31, "MOVE_DRAGON_CLAW" ],
+            [ 33, "MOVE_DIG" ],
             [ 37, "MOVE_DRAGON_RUSH" ]
         ],
         "by_tm": [

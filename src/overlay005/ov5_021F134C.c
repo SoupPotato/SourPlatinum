@@ -11,6 +11,7 @@
 #include "map_object.h"
 #include "overworld_anim_manager.h"
 #include "rtc.h"
+#include "frame_profile.h"
 #include "simple3d.h"
 #include "sys_task.h"
 #include "sys_task_manager.h"
@@ -272,7 +273,7 @@ static void ov5_021F1670(OverworldAnimManager *param0, void *param1)
 {
     UnkStruct_ov5_021F15B4 *v0 = param1;
 
-    if (v0->unk_0C == 0) {
+    if (v0->unk_0C == 0 && MapObject_CheckStatusFlag(v0->unk_14.unk_08, MAP_OBJ_STATUS_HIDE | MAP_OBJ_STATUS_HIDE_SHADOW) == 0) {
         VecFx32 v1, v2;
         MtxFx33 v3 = { FX32_ONE, 0, 0, 0, FX32_ONE, 0, 0, 0, FX32_ONE };
         Simple3DRenderObj *v4 = &v0->unk_14.unk_04->unk_64[0];
@@ -284,7 +285,12 @@ static void ov5_021F1670(OverworldAnimManager *param0, void *param1)
         v1.y += (FX32_ONE * -4);
         v1.z += (FX32_ONE * 1);
 
-        Simple3D_DrawRenderObj(v4, &v1, &v2, &v3);
+#if SP_DEBUG_PROFILE
+        if (FPROF_NO_CULL()) {
+            Simple3D_DrawRenderObj(v4, &v1, &v2, &v3);
+        } else
+#endif
+        Simple3D_DrawRenderObjSimple(v4, &v1, &v2, &v3);
     }
 }
 

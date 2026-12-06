@@ -557,7 +557,7 @@ static void AbilityBanner_Compose(BattleSystem *battleSys, u8 *out, const String
     int line2X = blockStart + blockWidth - line2Width;
 
     for (int line = 0; line < 2; line++) {
-        Window_FillTilemap(&textWindow, ABILITY_BANNER_COLOR_KEY);
+        memset(textWindow.pixels, (ABILITY_BANNER_COLOR_KEY << 4) | ABILITY_BANNER_COLOR_KEY, ABILITY_BANNER_BYTES);
 
         if (line == 0) {
             Text_AddPrinterWithParamsColorAndSpacing(&textWindow, FONT_BANNER, line1, line1X, ABILITY_BANNER_LINE_1_Y, TEXT_SPEED_NO_TRANSFER, textColor, 0, 0, NULL);

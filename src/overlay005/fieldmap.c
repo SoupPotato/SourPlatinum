@@ -43,6 +43,7 @@
 
 #include "berry_patch_manager.h"
 #include "bg_window.h"
+#include "communication_system.h"
 #include "billboard.h"
 #include "camera.h"
 #include "char_transfer.h"
@@ -74,7 +75,16 @@
 #include "render_oam.h"
 #include "savedata_misc.h"
 #include "screen_fade.h"
+#include "frame_profile.h"
 #include "script_manager.h"
+#include "sourplatinum_config.h"
+#include "charcode.h"
+#include "constants/charcode.h"
+#include "font.h"
+#include "string_gf.h"
+#include "text.h"
+#include "sys_task.h"
+#include "sys_task_manager.h"
 #include "system.h"
 #include "unk_0202419C.h"
 #include "unk_020559DC.h"
@@ -143,6 +153,309 @@ static void fieldmap(void *param0)
 
     inline_fieldmap(fieldSystem);
 }
+
+#if SP_OVERWORLD_60FPS
+#define FIELD_INTERP_MAX_STEP (24 * FX32_ONE)
+
+static SysTask *sFieldRedrawTask = NULL;
+static VecFx32 sPrevCameraTarget;
+static BOOL sPrevCameraTargetValid = FALSE;
+static BOOL sInterpActive = FALSE;
+static VecFx32 sSavedTarget;
+static Camera sSavedCamera;
+static CameraPositionHistory sSavedHistory;
+static VecFx32 sSavedHistoryPositions[16];
+
+static void FieldMap_BeginInterpolation(FieldSystem *fieldSystem)
+{
+    Camera *camera = fieldSystem->camera;
+
+    sInterpActive = FALSE;
+
+    if (!gSystem.fps60) {
+        Easy3D_SetInterpolation(EASY3D_INTERP_OFF);
+        return;
+    }
+
+    if (gSystem.logicTick) {
+        Easy3D_SetInterpolation(EASY3D_INTERP_RECORD);
+        sPrevCameraTargetValid = FALSE;
+
+        if (camera != NULL && camera->targetPos != NULL) {
+            sPrevCameraTarget = *camera->targetPos;
+            sPrevCameraTargetValid = TRUE;
+        }
+
+        return;
+    }
+
+    Easy3D_SetInterpolation(EASY3D_INTERP_APPLY);
+
+    if (!sPrevCameraTargetValid || camera == NULL || camera->targetPos == NULL) {
+        return;
+    }
+
+    if (camera->history != NULL && camera->history->historySize > 16) {
+        return;
+    }
+
+    VecFx32 *target = (VecFx32 *)camera->targetPos;
+    fx32 dx = target->x - sPrevCameraTarget.x;
+    fx32 dy = target->y - sPrevCameraTarget.y;
+    fx32 dz = target->z - sPrevCameraTarget.z;
+
+    if (dx <= -FIELD_INTERP_MAX_STEP || dx >= FIELD_INTERP_MAX_STEP || dy <= -FIELD_INTERP_MAX_STEP || dy >= FIELD_INTERP_MAX_STEP || dz <= -FIELD_INTERP_MAX_STEP || dz >= FIELD_INTERP_MAX_STEP) {
+        return;
+    }
+
+    sSavedCamera = *camera;
+
+    if (camera->history != NULL) {
+        sSavedHistory = *camera->history;
+        MI_CpuCopy8(camera->history->positions, sSavedHistoryPositions, sizeof(VecFx32) * camera->history->historySize);
+    }
+
+    sSavedTarget = *target;
+    target->x = sPrevCameraTarget.x + (dx >> 1);
+    target->y = sPrevCameraTarget.y + (dy >> 1);
+    target->z = sPrevCameraTarget.z + (dz >> 1);
+    sInterpActive = TRUE;
+}
+
+static void FieldMap_EndInterpolation(FieldSystem *fieldSystem)
+{
+    Camera *camera = fieldSystem->camera;
+
+    if (sInterpActive) {
+        VecFx32 *target = (VecFx32 *)sSavedCamera.targetPos;
+        CameraPositionHistory *history = camera->history;
+        VecFx32 *positions = history != NULL ? history->positions : NULL;
+
+        *camera = sSavedCamera;
+
+        if (history != NULL) {
+            *history = sSavedHistory;
+            history->positions = positions;
+            MI_CpuCopy8(sSavedHistoryPositions, positions, sizeof(VecFx32) * history->historySize);
+        }
+
+        *target = sSavedTarget;
+        sInterpActive = FALSE;
+    }
+
+    Easy3D_SetInterpolation(EASY3D_INTERP_OFF);
+}
+
+#if SP_DEBUG_FPS_METER
+static Window sMeterWindow;
+static String *sMeterString = NULL;
+static u32 sMeterStartVBlank = 0;
+static u32 sMeterLastVBlank = 0;
+static u32 sMeterPasses = 0;
+static u32 sMeterLogic = 0;
+static u32 sMeterDrawn = 0;
+static u32 sMeterSlow = 0;
+static u32 sMeterWorst = 0;
+static BOOL sMeterSkipNext = FALSE;
+
+static charcode_t *FieldMap_MeterPutNumber(charcode_t *out, charcode_t label, u32 value)
+{
+    *out++ = label;
+
+    if (value >= 100) {
+        *out++ = CHAR_0 + (value / 100) % 10;
+    }
+
+    if (value >= 10) {
+        *out++ = CHAR_0 + (value / 10) % 10;
+    }
+
+    *out++ = CHAR_0 + value % 10;
+    *out++ = CHAR_SPACE;
+    return out;
+}
+
+static void FieldMap_MeterStart(FieldSystem *fieldSystem)
+{
+    Window_Add(fieldSystem->bgConfig, &sMeterWindow, BG_LAYER_MAIN_3, 0, 0, 14, 2, 12, 380);
+    Window_FillTilemap(&sMeterWindow, 15);
+    Window_CopyToVRAM(&sMeterWindow);
+    sMeterString = String_Init(24, HEAP_ID_FIELD1);
+    sMeterStartVBlank = gSystem.vblankIsrCounter;
+    sMeterLastVBlank = sMeterStartVBlank;
+    sMeterPasses = 0;
+    sMeterLogic = 0;
+    sMeterDrawn = 0;
+    sMeterSlow = 0;
+    sMeterWorst = 0;
+}
+
+static void FieldMap_MeterStop(void)
+{
+    if (sMeterString != NULL) {
+        String_Free(sMeterString);
+        sMeterString = NULL;
+        Window_Remove(&sMeterWindow);
+    }
+}
+
+static void FieldMap_MeterTick(void)
+{
+    if (sMeterString == NULL) {
+        return;
+    }
+
+    u32 now = gSystem.vblankIsrCounter;
+    u32 gap = now - sMeterLastVBlank;
+
+    sMeterLastVBlank = now;
+    sMeterPasses++;
+
+    if (gSystem.logicTick) {
+        sMeterLogic++;
+    }
+
+    if (sMeterSkipNext) {
+        sMeterSkipNext = FALSE;
+        sMeterPasses += gap > 1 ? gap - 1 : 0;
+    } else {
+        if (gap > 1) {
+            sMeterSlow++;
+        }
+
+        if (gap > sMeterWorst) {
+            sMeterWorst = gap;
+        }
+    }
+
+    if (now - sMeterStartVBlank >= 60) {
+        charcode_t buffer[24];
+        charcode_t *out = buffer;
+
+        out = FieldMap_MeterPutNumber(out, CHAR_F, sMeterLogic + sMeterDrawn);
+        out = FieldMap_MeterPutNumber(out, CHAR_L, sMeterLogic);
+        out = FieldMap_MeterPutNumber(out, CHAR_S, sMeterSlow);
+        out = FieldMap_MeterPutNumber(out, CHAR_W, sMeterWorst);
+        *out = CHAR_EOS;
+
+        String_CopyChars(sMeterString, buffer);
+        Window_FillTilemap(&sMeterWindow, 15);
+        Text_AddPrinterWithParams(&sMeterWindow, FONT_SYSTEM, sMeterString, 0, 0, TEXT_SPEED_INSTANT, NULL);
+        Window_CopyToVRAM(&sMeterWindow);
+
+        sMeterSkipNext = TRUE;
+        sMeterStartVBlank = now;
+        sMeterPasses = 0;
+        sMeterLogic = 0;
+        sMeterDrawn = 0;
+        sMeterSlow = 0;
+        sMeterWorst = 0;
+    }
+}
+#else
+#define FieldMap_MeterStart(fieldSystem)
+#define FieldMap_MeterStop()
+#define FieldMap_MeterTick()
+#endif
+
+#define FIELD_OVERLOAD_HOLD_VBLANKS  120
+#define FIELD_OVERLOAD_WINDOW_VBLANKS 60
+#define FIELD_OVERLOAD_ENTER_SLOW    15
+
+static u32 sRedrawLastVBlank = 0;
+static BOOL sLogicRendered = FALSE;
+static u32 sOverloadHold = 0;
+static u32 sOverloadWindowStart = 0;
+static u32 sOverloadSlowCount = 0;
+
+static void FieldMap_RedrawTask(SysTask *task, void *param)
+{
+    FieldSystem *fieldSystem = param;
+    u32 now = gSystem.vblankIsrCounter;
+    u32 gap = now - sRedrawLastVBlank;
+
+    sRedrawLastVBlank = now;
+
+    if (sOverloadHold > 0) {
+        sOverloadHold = sOverloadHold > gap ? sOverloadHold - gap : 0;
+        sOverloadWindowStart = now;
+        sOverloadSlowCount = 0;
+    } else {
+        if (gap > 1 && gap < 30) {
+            sOverloadSlowCount++;
+        }
+
+        if (now - sOverloadWindowStart >= FIELD_OVERLOAD_WINDOW_VBLANKS) {
+            if (sOverloadSlowCount >= FIELD_OVERLOAD_ENTER_SLOW) {
+                sOverloadHold = FIELD_OVERLOAD_HOLD_VBLANKS;
+            }
+
+            sOverloadWindowStart = now;
+            sOverloadSlowCount = 0;
+        }
+    }
+
+    FieldMap_MeterTick();
+
+    if (gSystem.fps60 && !gSystem.logicTick && sLogicRendered && sOverloadHold == 0 && fieldSystem->unk_04 != NULL && (fieldSystem->unk_C0 & 4) != 0) {
+        ov5_021D15F4(fieldSystem);
+#if SP_DEBUG_FPS_METER
+        sMeterDrawn++;
+#endif
+    }
+}
+
+static void FieldMap_StartRedraw(FieldSystem *fieldSystem)
+{
+    sRedrawLastVBlank = gSystem.vblankIsrCounter;
+    sLogicRendered = FALSE;
+    sOverloadHold = 0;
+    sOverloadSlowCount = 0;
+    sOverloadWindowStart = gSystem.vblankIsrCounter;
+    SetFps60Mode(TRUE);
+    sFieldRedrawTask = SysTask_Start(FieldMap_RedrawTask, fieldSystem, 0xFFFF);
+    SysTask_SetTickDiv(sFieldRedrawTask, 1);
+    FieldMap_MeterStart(fieldSystem);
+}
+
+static void FieldMap_Start60(FieldSystem *fieldSystem)
+{
+    if (sFieldRedrawTask != NULL || CommSys_IsInitialized() || gSystem.fps60 || FieldMap_InDistortionWorld(fieldSystem) == TRUE || fieldSystem->mapLoadType == MAP_LOAD_TYPE_UNDERGROUND) {
+        return;
+    }
+
+    FieldMap_StartRedraw(fieldSystem);
+}
+
+void FieldMap_StartUnderground60(FieldSystem *fieldSystem)
+{
+    if (sFieldRedrawTask != NULL || gSystem.fps60 || fieldSystem->mapLoadType != MAP_LOAD_TYPE_UNDERGROUND || !fieldSystem->runningFieldMap) {
+        return;
+    }
+
+    FieldMap_StartRedraw(fieldSystem);
+}
+
+static void FieldMap_Stop60(void)
+{
+    if (sFieldRedrawTask != NULL) {
+        FieldMap_MeterStop();
+        SysTask_Done(sFieldRedrawTask);
+        sFieldRedrawTask = NULL;
+        SetFps60Mode(FALSE);
+        Easy3D_SetInterpolation(EASY3D_INTERP_OFF);
+    }
+}
+#else
+#define FieldMap_BeginInterpolation(fieldSystem)
+#define FieldMap_EndInterpolation(fieldSystem)
+#define FieldMap_Start60(fieldSystem)
+#define FieldMap_Stop60()
+
+void FieldMap_StartUnderground60(FieldSystem *fieldSystem)
+{
+}
+#endif
 
 static BOOL FieldMap_Init(ApplicationManager *appMan, int *state)
 {
@@ -233,6 +546,7 @@ static BOOL FieldMap_Init(ApplicationManager *appMan, int *state)
     case FIELD_MAP_INIT_STATE_DONE:
         if (FieldSystem_IsBottomScreenRunningDummy(fieldSystem)) {
             fieldSystem->runningFieldMap = TRUE;
+            FieldMap_Start60(fieldSystem);
             ret = TRUE;
         }
         break;
@@ -246,6 +560,7 @@ static BOOL FieldMap_Main(ApplicationManager *appMan, int *param1)
 {
     FieldSystem *fieldSystem = ApplicationManager_Args(appMan);
 
+    LPROF_BEGIN(loc);
     if (FieldSystem_UpdateLocationToPlayerPosition(fieldSystem)) {
         BerryPatches_UpdateGrowthStates(fieldSystem);
         ov5_021D13B4(fieldSystem);
@@ -253,6 +568,7 @@ static BOOL FieldMap_Main(ApplicationManager *appMan, int *param1)
 
         FieldMap_ChangeZone(fieldSystem);
     }
+    LPROF_END(loc, 0);
 
     ov5_021D134C(fieldSystem, fieldSystem->unk_C0);
 
@@ -270,6 +586,7 @@ static BOOL FieldMap_Exit(ApplicationManager *appMan, int *param1)
 
     switch (*param1) {
     case 0:
+        FieldMap_Stop60();
         DynamicMapFeatures_Free(fieldSystem);
         LandDataManager_ForgetTrackedTarget(fieldSystem->landDataMan);
 
@@ -349,6 +666,11 @@ static BOOL FieldMap_Exit(ApplicationManager *appMan, int *param1)
                 Overlay_UnloadByID(FS_OVERLAY_ID(gym_features));
                 Overlay_UnloadByID(FS_OVERLAY_ID(overlay7));
                 Overlay_UnloadByID(FS_OVERLAY_ID(overlay9));
+            }
+
+            if (fieldSystem->mapLoadType == MAP_LOAD_TYPE_OVERWORLD && gSystem.whichScreenIs3D != DS_SCREEN_MAIN) {
+                gSystem.whichScreenIs3D = DS_SCREEN_MAIN;
+                GXLayers_SwapDisplay();
             }
 
             return TRUE;
@@ -470,32 +792,57 @@ void FieldMap_ChangeZoneDistortionWorld(FieldSystem *fieldSystem, enum MapHeader
 
 static void ov5_021D134C(FieldSystem *fieldSystem, u8 param1)
 {
+    LPROF_BEGIN(a);
     if (FieldSystem_IsRunningTask(fieldSystem) == 0) {
         sub_020559DC(fieldSystem);
     }
+    LPROF_END(a, 1);
 
+    LPROF_BEGIN(b);
     AreaLightManager_UpdateActiveTemplate(fieldSystem->areaLightMan);
+    LPROF_END(b, 2);
+    LPROF_BEGIN(c);
     Signpost_DoCurrentCommand(fieldSystem);
+    LPROF_END(c, 3);
 
+    LPROF_BEGIN(d);
     if ((param1 & 1) != 0) {
         TextureResourceManager_Free(fieldSystem->unk_04->unk_10);
     }
+    LPROF_END(d, 4);
 
+    LPROF_BEGIN(e);
     if ((param1 & 8) != 0) {
         MapPropAnimationManager_AdvanceAnimations(fieldSystem->mapPropAnimMan);
     }
+    LPROF_END(e, 5);
 
     if ((param1 & 2) != 0) {
+#if SP_DEBUG_PROFILE
+        u64 landStart = OS_GetTick();
+#endif
         LandDataManager_Tick(fieldSystem, fieldSystem->landDataMan);
+#if SP_DEBUG_PROFILE
+        gFrameProfile.logicParts[6] += (u32)(OS_GetTick() - landStart);
+        {
+            u32 landTicks = (u32)(OS_GetTick() - landStart);
+            gFrameProfile.landTickTotal += landTicks;
+            if (landTicks > gFrameProfile.landTickMax) {
+                gFrameProfile.landTickMax = landTicks;
+            }
+        }
+#endif
 
         if (FieldMap_InDistortionWorld(fieldSystem) == TRUE) {
             DistWorld_TickInactiveFloor(fieldSystem);
         }
     }
 
+    LPROF_BEGIN(r);
     if ((param1 & 4) != 0) {
         ov5_021D15F4(fieldSystem);
     }
+    LPROF_END(r, 7);
 }
 
 static void ov5_021D13B4(FieldSystem *fieldSystem)
@@ -675,7 +1022,9 @@ void ov5_021D15E8(void)
 static void ov5_021D15F4(FieldSystem *fieldSystem)
 {
     MtxFx44 v0, v1;
+    FPROF_BEGIN();
 
+    FieldMap_BeginInterpolation(fieldSystem);
     G3_ResetG3X();
 
     if (fieldSystem->unk_20 == 1) {
@@ -688,14 +1037,18 @@ static void ov5_021D15F4(FieldSystem *fieldSystem)
         Camera_ComputeViewMatrix();
     }
 
+    FPROF_NEXT(0);
     PokeRadar_ClearIfAllOutOfView(fieldSystem);
+    FPROF_NEXT(1);
     LandDataManager_RenderLoadedMaps(fieldSystem->landDataMan, fieldSystem->areaModelAttrs);
+    FPROF_NEXT(2);
 
     if (FieldMap_InDistortionWorld(fieldSystem) == TRUE) {
         DistWorld_RenderInactiveFloor(fieldSystem);
     }
 
     MapPropManager_Render2(fieldSystem->mapPropManager, fieldSystem->areaDataManager);
+    FPROF_NEXT(3);
 
     {
         const MtxFx44 *v2;
@@ -710,7 +1063,9 @@ static void ov5_021D15F4(FieldSystem *fieldSystem)
     }
 
     FieldEffectManager_Render(fieldSystem->fieldEffMan);
+    FPROF_NEXT(4);
     BillboardLists_Draw();
+    FPROF_NEXT(5);
 
     if (FieldMap_InDistortionWorld(fieldSystem) == TRUE) {
         DistWorld_ApplyGiratinaSpritePalette(fieldSystem);
@@ -723,6 +1078,13 @@ static void ov5_021D15F4(FieldSystem *fieldSystem)
 
     ov5_021D1B18(fieldSystem->unk_04->unk_04);
     G3_RequestSwapBuffers(GX_SORTMODE_AUTO, gBufferMode);
+    FieldMap_EndInterpolation(fieldSystem);
+#if SP_OVERWORLD_60FPS
+    if (gSystem.logicTick) {
+        sLogicRendered = TRUE;
+    }
+#endif
+    FPROF_END(6);
 }
 
 void ov5_021D16F4(FieldSystem *fieldSystem, BOOL param1)

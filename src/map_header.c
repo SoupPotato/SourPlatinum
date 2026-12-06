@@ -4,6 +4,7 @@
 #include "generated/map_headers.h"
 
 #include "data/map_headers.h"
+#include "data/underground_hideaways.h"
 
 enum MapHeaderID MapHeader_IDBoundsCheck(enum MapHeaderID mapHeaderID)
 {
@@ -199,6 +200,17 @@ BOOL MapHeader_HasFeebasTiles(const enum MapHeaderID mapHeaderID)
 BOOL MapHeader_IsTrophyGarden(const enum MapHeaderID mapHeaderID)
 {
     return mapHeaderID == MAP_HEADER_TROPHY_GARDEN;
+}
+
+BOOL MapHeader_IsUndergroundHideaway(const enum MapHeaderID mapHeaderID)
+{
+    for (int i = 0; i < NELEMS(sUndergroundHideaways); i++) {
+        if (sUndergroundHideaways[i] == mapHeaderID && mapHeaderID != MAP_HEADER_INVALID) {
+            return TRUE;
+        }
+    }
+
+    return FALSE;
 }
 
 BOOL MapHeader_IsAmitySquare(const enum MapHeaderID mapHeaderID)

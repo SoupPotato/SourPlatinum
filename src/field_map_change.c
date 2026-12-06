@@ -7,11 +7,13 @@
 #include "constants/field_base_tiles.h"
 #include "constants/heap.h"
 #include "constants/overworld_weather.h"
+#include "generated/vars_flags.h"
 
 #include "struct_defs/map_load_mode.h"
 #include "struct_defs/player_data.h"
 
 #include "field/field_system.h"
+#include "overlay005/fieldmap.h"
 #include "overlay005/map_name_popup.h"
 #include "overlay005/ov5_021E135C.h"
 #include "overlay005/save_info_window.h"
@@ -24,6 +26,7 @@
 
 #include "bg_window.h"
 #include "brightness_controller.h"
+#include "comm_manager.h"
 #include "communication_system.h"
 #include "field_bgm.h"
 #include "field_map_change_flags.h"
@@ -42,6 +45,7 @@
 #include "map_header_data.h"
 #include "map_matrix.h"
 #include "map_object.h"
+#include "map_object_move.h"
 #include "menu.h"
 #include "message.h"
 #include "persisted_map_features.h"
@@ -75,6 +79,8 @@
 #include "vars_flags.h"
 
 #include "res/text/bank/pokemon_center_2f_common.h"
+
+#include "data/underground_arrivals.h"
 
 FS_EXTERN_OVERLAY(underground);
 
@@ -170,11 +176,13 @@ static BOOL FieldTask_StartUndergroundMapTransition(FieldTask *task, enum UGMapT
 
 static const MapLoadMode sMapLoadMode[] = {
     { 0x1, FALSE, FALSE, 0x0, FALSE, TRUE, 0x0, 0xC4000 },
-    { 0x2, TRUE, TRUE, 0x1, TRUE, FALSE, 0x10, 0xC4000 },
+    { 0x2, TRUE, TRUE, 0x1, TRUE, FALSE, TERRAIN_ATTRIBUTES_MAX_BLOCK_COUNT, 0xC4000 },
     { 0x3, FALSE, FALSE, 0x0, FALSE, TRUE, 0x0, 0xC4000 },
     { 0x4, TRUE, TRUE, 0x0, TRUE, TRUE, 0x1, 0xC4000 },
     { 0x1, TRUE, TRUE, 0x0, TRUE, TRUE, 0x1, 0xA0000 }
 };
+
+static const MapLoadMode sHideawayMapLoadMode = { 0x5, FALSE, FALSE, 0x1, FALSE, TRUE, 0x0, 0xC4000 };
 
 static const WindowTemplate sYesNoWindowTemplate = {
     .bgLayer = BG_LAYER_MAIN_3,
@@ -401,7 +409,12 @@ static void FieldMapChange_InitTerrainCollisionManager(FieldSystem *fieldSystem)
 
     GF_ASSERT(fieldSystem->mapLoadType < MAP_LOAD_TYPE_MAX);
 
-    fieldSystem->mapLoadMode = &sMapLoadMode[fieldSystem->mapLoadType];
+    if (fieldSystem->mapLoadType == MAP_LOAD_TYPE_OVERWORLD && MapHeader_IsUndergroundHideaway(fieldSystem->location->mapHeaderID)) {
+        fieldSystem->mapLoadMode = &sHideawayMapLoadMode;
+    } else {
+        fieldSystem->mapLoadMode = &sMapLoadMode[fieldSystem->mapLoadType];
+    }
+
     fieldSystem->skipMapAttributes = fieldSystem->mapLoadMode->skipMapAttributes;
     fieldSystem->bottomScreen = fieldSystem->mapLoadMode->fieldBottomScreen;
 
@@ -417,7 +430,7 @@ static void FieldMapChange_RemoveTerrainCollisionManager(FieldSystem *fieldSyste
     GF_ASSERT(fieldSystem->terrainCollisionMan != NULL);
 
     fieldSystem->terrainCollisionMan = NULL;
-    fieldSystem->bottomScreen = 5;
+    fieldSystem->bottomScreen = 0;
 
     if (fieldSystem->mapLoadMode->useSeparateTerrainAttributes) {
         TerrainAttributes_Free(fieldSystem);
@@ -1090,6 +1103,193 @@ void FieldSystem_StartMapChangeWarpTask(FieldSystem *fieldSystem, int param1, in
     FieldSystem_CreateTask(fieldSystem, FieldTask_MapChangeWarp, mapChangeWarpData);
 }
 
+typedef struct HideawayDoorContext {
+    int state;
+    enum MapHeaderID mapHeaderID;
+    int x;
+    int z;
+    int dir;
+    int timer;
+} HideawayDoorContext;
+
+#define HIDEAWAY_RETURN_DELAY 1
+#define HIDEAWAY_MAP_ROOM_HALF_SIZE 10
+
+static BOOL FieldTask_EnterHideaway(FieldTask *task)
+{
+    FieldSystem *fieldSystem = FieldTask_GetFieldSystem(task);
+    HideawayDoorContext *ctx = FieldTask_GetEnv(task);
+
+    switch (ctx->state) {
+    case 0:
+        if (fieldSystem->ugTopScreenCtx != NULL) {
+            UndergroundTopScreen_Detach(fieldSystem->ugTopScreenCtx);
+        }
+
+        SecretBases_SetEntranceGraphicsEnabled(FALSE);
+        CommManUnderground_ExitUnderground();
+        Sound_PlayEffect(SEQ_SE_DP_KAIDAN2_sseq);
+        FieldBGM_TryFadeIn(fieldSystem, ctx->mapHeaderID);
+        FieldTransition_FadeOut(task);
+        ctx->state++;
+        break;
+    case 1:
+        if (fieldSystem->ugTopScreenCtx != NULL) {
+            UndergroundTopScreen_EndTask(fieldSystem->ugTopScreenCtx);
+        }
+
+        ctx->state++;
+        break;
+    case 2:
+        if (fieldSystem->ugTopScreenCtx == NULL && !CommSys_IsInitialized()) {
+            FieldTransition_FinishMap(task);
+            ctx->state++;
+        }
+        break;
+    case 3:
+        fieldSystem->mapLoadType = MAP_LOAD_TYPE_OVERWORLD;
+        Overlay_UnloadByID(FS_OVERLAY_ID(underground));
+        FieldTask_ChangeMapToLocation(task, ctx->mapHeaderID, WARP_ID_NONE, ctx->x, ctx->z, ctx->dir);
+        ctx->state++;
+        break;
+    case 4:
+        if (Sound_IsFadeActive()) {
+            break;
+        }
+
+        FieldBGM_ClearOverride(fieldSystem);
+        FieldBGM_PlayForMapHeader(fieldSystem, ctx->mapHeaderID);
+        FieldTransition_StartMap(task);
+        ctx->state++;
+        break;
+    case 5:
+        if (fieldSystem->ugTopScreenCtx != NULL && !UndergroundTopScreen_IsReady(fieldSystem->ugTopScreenCtx)) {
+            break;
+        }
+
+        FieldTransition_FadeIn(task);
+        ctx->state++;
+        break;
+    case 6:
+        Heap_Free(ctx);
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+#include "data/underground_hideaway_doors.h"
+
+const HideawayEntrance *FieldMapChange_GetHideawayEntrance(int x, int z)
+{
+    for (int i = 0; i < NELEMS(sHideawayEntrances); i++) {
+        if (sHideawayEntrances[i].x == x && sHideawayEntrances[i].z == z && sHideawayEntrances[i].mapHeaderID != MAP_HEADER_INVALID) {
+            return &sHideawayEntrances[i];
+        }
+    }
+
+    return NULL;
+}
+
+void FieldMapChange_GetHideawayMapPosition(const HideawayEntrance *entrance, int *x, int *z)
+{
+    BOOL foundX = FALSE, foundZ = FALSE;
+
+    *x = entrance->x - MapObject_GetDxFromDir(entrance->side) * HIDEAWAY_MAP_ROOM_HALF_SIZE;
+    *z = entrance->z - MapObject_GetDzFromDir(entrance->side) * HIDEAWAY_MAP_ROOM_HALF_SIZE;
+
+    for (int i = 0; i < NELEMS(sHideawayEntrances); i++) {
+        const HideawayEntrance *door = &sHideawayEntrances[i];
+
+        if (door->cell != entrance->cell || door->mapHeaderID != entrance->mapHeaderID) {
+            continue;
+        }
+
+        if (!foundX && (door->side == DIR_NORTH || door->side == DIR_SOUTH)) {
+            *x = door->x;
+            foundX = TRUE;
+        } else if (!foundZ && (door->side == DIR_WEST || door->side == DIR_EAST)) {
+            *z = door->z;
+            foundZ = TRUE;
+        }
+    }
+}
+
+const HideawayEntrance *FieldMapChange_GetAnyHideawayEntrance(void)
+{
+    return sHideawayEntrances[0].mapHeaderID != MAP_HEADER_INVALID ? &sHideawayEntrances[0] : NULL;
+}
+
+void FieldSystem_StartEnterHideaway(FieldSystem *fieldSystem, const HideawayEntrance *entrance)
+{
+    HideawayDoorContext *ctx = Heap_AllocAtEnd(HEAP_ID_FIELD2, sizeof(HideawayDoorContext));
+
+    MI_CpuClear8(ctx, sizeof(HideawayDoorContext));
+    ctx->mapHeaderID = entrance->mapHeaderID;
+    ctx->x = entrance->destX;
+    ctx->z = entrance->destZ;
+    ctx->dir = entrance->destDir;
+
+    FieldSystem_CreateTask(fieldSystem, FieldTask_EnterHideaway, ctx);
+}
+
+static BOOL FieldTask_ReturnFromHideaway(FieldTask *task)
+{
+    FieldSystem *fieldSystem = FieldTask_GetFieldSystem(task);
+    HideawayDoorContext *ctx = FieldTask_GetEnv(task);
+
+    switch (ctx->state) {
+    case 0:
+        MapObject_SetPauseMovementOff(PlayerAvatar_GetMapObject(fieldSystem->playerAvatar));
+        Sound_PlayEffect(SEQ_SE_DP_KAIDAN2_sseq);
+        FieldBGM_TryFadeIn(fieldSystem, MAP_HEADER_UNDERGROUND);
+        FieldTransition_FadeOutAndFinishMap(task);
+        ctx->state++;
+        break;
+    case 1:
+        fieldSystem->mapLoadType = MAP_LOAD_TYPE_UNDERGROUND;
+        Overlay_LoadByID(FS_OVERLAY_ID(underground), OVERLAY_LOAD_ASYNC);
+        CommManUnderground_InitUnderground(fieldSystem);
+        CommManager_SkipUndergroundStartDelay();
+        FieldTask_ChangeMapToLocation(task, MAP_HEADER_UNDERGROUND, WARP_ID_NONE, ctx->x, ctx->z, ctx->dir);
+        ctx->state++;
+        break;
+    case 2:
+        if (Sound_IsFadeActive()) {
+            break;
+        }
+
+        FieldBGM_ClearOverride(fieldSystem);
+        FieldBGM_PlayForMapHeader(fieldSystem, MAP_HEADER_UNDERGROUND);
+        FieldTransition_StartMap(task);
+        ctx->state++;
+        break;
+    case 3:
+        MapObjectMan_UnpauseAllMovement(fieldSystem->mapObjMan);
+        fieldSystem->ugTopScreenCtx = UndergroundTopScreen_StartTaskKeepBrightness(fieldSystem);
+        UndergroundTopScreen_Detach(fieldSystem->ugTopScreenCtx);
+        ctx->state++;
+        break;
+    case 4:
+        if (!UndergroundTopScreen_IsReady(fieldSystem->ugTopScreenCtx)) {
+            break;
+        }
+
+        CommManUnderground_EnterUnderground();
+        UndergroundTopScreen_Attach(fieldSystem->ugTopScreenCtx);
+        FieldTransition_FadeIn(task);
+        ctx->state += 2;
+        break;
+    case 6:
+        SecretBases_SetEntranceGraphicsEnabled(TRUE);
+        FieldMap_StartUnderground60(fieldSystem);
+        Heap_Free(ctx);
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
 MapChangeUndergroundContext *MapChangeUndergroundContext_New(FieldSystem *fieldSystem)
 {
     MapChangeUndergroundContext *ctx;
@@ -1122,6 +1322,13 @@ MapChangeUndergroundContext *MapChangeUndergroundContext_New(FieldSystem *fieldS
         matrixZ = matrixZ / 2 + SECRET_BASE_DEPTH * 2 / MAP_TILES_COUNT_Z + 1;
         ctx->destX = matrixX * MAP_TILES_COUNT_X + x;
         ctx->destZ = matrixZ * MAP_TILES_COUNT_Z + z;
+
+        if (matrixX < UNDERGROUND_ARRIVAL_MATRIX_SIZE && matrixZ < UNDERGROUND_ARRIVAL_MATRIX_SIZE) {
+            int sub = (x == 23 ? 1 : 0) | (z == 23 ? 2 : 0);
+
+            ctx->destX = sUndergroundArrivals[matrixZ][matrixX][sub][0];
+            ctx->destZ = sUndergroundArrivals[matrixZ][matrixX][sub][1];
+        }
     }
 
     return ctx;
@@ -1248,6 +1455,7 @@ BOOL FieldTask_MapChangeToUnderground(FieldTask *task)
     case ENTER_UNDERGROUND_END:
         if (BrightnessController_IsTransitionComplete(BRIGHTNESS_SUB_SCREEN)) {
             SecretBases_SetEntranceGraphicsEnabled(TRUE);
+            FieldMap_StartUnderground60(fieldSystem);
             Heap_Free(ctx);
             return TRUE;
         }
@@ -1314,6 +1522,43 @@ BOOL FieldTask_MapChangeFromUnderground(FieldTask *task)
     }
 
     return FALSE;
+}
+
+void FieldTask_ReturnToUndergroundFromHideaway(FieldTask *task, int exitDir)
+{
+    FieldSystem *fieldSystem = FieldTask_GetFieldSystem(task);
+    VarsFlags *varsFlags = SaveData_GetVarsFlags(fieldSystem->saveData);
+    u16 *returnX = VarsFlags_GetVarAddress(varsFlags, VAR_HIDEAWAY_RETURN_X);
+    u16 *returnZ = VarsFlags_GetVarAddress(varsFlags, VAR_HIDEAWAY_RETURN_Z);
+    u16 *returnDir = VarsFlags_GetVarAddress(varsFlags, VAR_HIDEAWAY_RETURN_DIR);
+    int x = *returnX, z = *returnZ, dir = *returnDir;
+    const HideawayEntrance *entry = FieldMapChange_GetHideawayEntrance(x - MapObject_GetDxFromDir(dir), z - MapObject_GetDzFromDir(dir));
+
+    if (entry != NULL && entry->exitDir != exitDir) {
+        for (int i = 0; i < NELEMS(sHideawayEntrances); i++) {
+            const HideawayEntrance *door = &sHideawayEntrances[i];
+
+            if (door->cell == entry->cell && door->mapHeaderID == fieldSystem->location->mapHeaderID && door->exitDir == exitDir) {
+                x = door->x + MapObject_GetDxFromDir(door->side);
+                z = door->z + MapObject_GetDzFromDir(door->side);
+                dir = door->side;
+                *returnX = x;
+                *returnZ = z;
+                *returnDir = dir;
+                break;
+            }
+        }
+    }
+
+    HideawayDoorContext *ctx = Heap_AllocAtEnd(HEAP_ID_FIELD2, sizeof(HideawayDoorContext));
+
+    MI_CpuClear8(ctx, sizeof(HideawayDoorContext));
+    ctx->mapHeaderID = MAP_HEADER_UNDERGROUND;
+    ctx->x = x;
+    ctx->z = z;
+    ctx->dir = dir;
+
+    FieldTask_InitCall(task, FieldTask_ReturnFromHideaway, ctx);
 }
 
 FieldTaskFunc FieldMapChange_GetMapChangeUndergroundTask(const FieldSystem *fieldSystem)

@@ -13,6 +13,7 @@
 #include "overlay005/resource_heap.h"
 
 #include "billboard.h"
+#include "easy3d.h"
 #include "heap.h"
 #include "map_object.h"
 #include "narc.h"
@@ -344,7 +345,9 @@ static void FinishAndFreeAnimations(FieldEffectManager *fieldEffMan)
 static void RenderFieldEffects(FieldEffectManager *fieldEffMan)
 {
     if (fieldEffMan->animManList != NULL) {
+        Easy3D_SetViewCulling(TRUE);
         OverworldAnimManagerList_Render(fieldEffMan->animManList);
+        Easy3D_SetViewCulling(FALSE);
     }
 }
 

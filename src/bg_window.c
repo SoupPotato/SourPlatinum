@@ -43,6 +43,7 @@ static void UpdateBgRotationWithVal(Background *bg, enum BgAffineUpdateOp op, u1
 static void UpdateBgAffineScaleWithVal(Background *bg, enum BgAffineUpdateOp op, fx32 val);
 static void UpdateBgAffineRotationCenterWithVal(Background *bg, enum BgAffineUpdateOp op, int val);
 static void RunScheduledScrolls(BgConfig *bgConfig);
+static void RunScheduledScrollWrites(BgConfig *bgConfig);
 static void RunScheduledTilemapTransfers(BgConfig *bgConfig);
 
 BgConfig *BgConfig_New(enum HeapID heapID)
@@ -658,6 +659,23 @@ static int BgBlend_Abs(int value)
     return value < 0 ? -value : value;
 }
 
+static int BgBlend_WrapDelta(int delta, int size)
+{
+    if (size <= 0) {
+        return delta;
+    }
+
+    delta %= size;
+
+    if (delta > size / 2) {
+        delta -= size;
+    } else if (delta < -size / 2) {
+        delta += size;
+    }
+
+    return delta;
+}
+
 static void WriteBgOffsetRegisters(BgConfig *bgConfig, u8 bgLayer, int hOffset, int vOffset);
 
 void Bg_SetOffset(BgConfig *bgConfig, u8 bgLayer, u8 bgUpdateOffsetOp, int val)
@@ -676,12 +694,68 @@ void Bg_SetOffset(BgConfig *bgConfig, u8 bgLayer, u8 bgUpdateOffsetOp, int val)
             && BgBlend_Abs(hOffset - bg->lastFinalX) <= BG_BLEND_MAX_MOVE
             && BgBlend_Abs(vOffset - bg->lastFinalY) <= BG_BLEND_MAX_MOVE) {
             bg->blendPending = TRUE;
-            hOffset = bg->lastFinalX + (hOffset - bg->lastFinalX) / 2;
-            vOffset = bg->lastFinalY + (vOffset - bg->lastFinalY) / 2;
+            bg->midPending = TRUE;
+            bg->midX = bg->lastFinalX + (hOffset - bg->lastFinalX) / 2;
+            bg->midY = bg->lastFinalY + (vOffset - bg->lastFinalY) / 2;
+            return;
         }
     }
 
+    bgConfig->bgs[bgLayer].midPending = FALSE;
     WriteBgOffsetRegisters(bgConfig, bgLayer, hOffset, vOffset);
+}
+
+void Bg_SetOffsetNoBlend(BgConfig *bgConfig, u8 bgLayer, u8 bgUpdateOffsetOp, int val)
+{
+    Background *bg = &bgConfig->bgs[bgLayer];
+
+    UpdateBgOffsetWithVal(bg, bgUpdateOffsetOp, val);
+
+    bg->blendPending = FALSE;
+    bg->midPending = FALSE;
+    bg->lastFinalX = bg->xOffset;
+    bg->lastFinalY = bg->yOffset;
+    bg->lastFinalValid = TRUE;
+
+    WriteBgOffsetRegisters(bgConfig, bgLayer, bg->xOffset, bg->yOffset);
+}
+
+void Bg_ScheduleScrollNoBlend(BgConfig *bgConfig, u8 bgLayer, u8 bgUpdateOffsetOp, int val)
+{
+    Background *bg = &bgConfig->bgs[bgLayer];
+
+    UpdateBgOffsetWithVal(bg, bgUpdateOffsetOp, val);
+    bg->scrollBlendStage = 0;
+    bg->blendPending = FALSE;
+    bg->midPending = FALSE;
+    bgConfig->scrollScheduled |= (1 << bgLayer);
+}
+
+void Bg_SetOffsetAtVBlank(BgConfig *bgConfig, u8 bgLayer, int x, int y)
+{
+    Background *bg = &bgConfig->bgs[bgLayer];
+
+    bg->xOffset = x;
+    bg->yOffset = y;
+    bg->midPending = FALSE;
+    bg->blendPending = TRUE;
+    BgBlend_Touch(bgConfig);
+}
+
+void Bg_ApplyMidOffsets(void)
+{
+    for (int i = 0; i < sTouchedConfigCount; i++) {
+        BgConfig *bgConfig = sTouchedConfigs[i];
+
+        for (int layer = 0; layer < 8; layer++) {
+            Background *bg = &bgConfig->bgs[layer];
+
+            if (bg->midPending) {
+                WriteBgOffsetRegisters(bgConfig, layer, bg->midX, bg->midY);
+                bg->midPending = FALSE;
+            }
+        }
+    }
 }
 
 void Bg_ApplyFinalOffsets(void)
@@ -695,6 +769,12 @@ void Bg_ApplyFinalOffsets(void)
             if (bg->blendPending) {
                 WriteBgOffsetRegisters(bgConfig, layer, bg->xOffset, bg->yOffset);
                 bg->blendPending = FALSE;
+                bg->midPending = FALSE;
+            }
+
+            if (bg->scrollBlendStage == 2 && bg->type == BG_TYPE_STATIC) {
+                WriteBgOffsetRegisters(bgConfig, layer, bg->scrollBlendFromX + (bg->xOffset - bg->scrollBlendFromX) / 2, bg->scrollBlendFromY + (bg->yOffset - bg->scrollBlendFromY) / 2);
+                bg->scrollBlendStage = 3;
             }
 
             bg->lastFinalX = bg->xOffset;
@@ -2506,6 +2586,53 @@ void Bg_ScheduleTilemapTransfer(BgConfig *bgConfig, u8 bgLayer)
 
 static void RunScheduledScrolls(BgConfig *bgConfig)
 {
+    int finalX[8], finalY[8];
+    u16 scheduled = bgConfig->scrollScheduled;
+    u8 staged = 0;
+
+    for (int layer = 0; layer < 8; layer++) {
+        Background *bg = &bgConfig->bgs[layer];
+
+        if (bg->scrollBlendStage == 0) {
+            continue;
+        }
+
+        if (bg->scrollBlendStage == 3 && !gSystem.logicTick) {
+            scheduled &= ~(1 << layer);
+            continue;
+        }
+
+        finalX[layer] = bg->xOffset;
+        finalY[layer] = bg->yOffset;
+        staged |= 1 << layer;
+        scheduled |= 1 << layer;
+
+        if (bg->scrollBlendStage == 1) {
+            bg->xOffset = bg->scrollBlendFromX;
+            bg->yOffset = bg->scrollBlendFromY;
+            bg->scrollBlendStage = 2;
+        } else if (bg->scrollBlendStage == 2 && !gSystem.logicTick) {
+            bg->xOffset = bg->scrollBlendFromX + (finalX[layer] - bg->scrollBlendFromX) / 2;
+            bg->yOffset = bg->scrollBlendFromY + (finalY[layer] - bg->scrollBlendFromY) / 2;
+            bg->scrollBlendStage = 3;
+        } else {
+            bg->scrollBlendStage = 0;
+        }
+    }
+
+    bgConfig->scrollScheduled = scheduled;
+    RunScheduledScrollWrites(bgConfig);
+
+    for (int layer = 0; layer < 8; layer++) {
+        if ((staged & (1 << layer)) != 0) {
+            bgConfig->bgs[layer].xOffset = finalX[layer];
+            bgConfig->bgs[layer].yOffset = finalY[layer];
+        }
+    }
+}
+
+static void RunScheduledScrollWrites(BgConfig *bgConfig)
+{
     if ((bgConfig->scrollScheduled & (1 << BG_LAYER_MAIN_0)) != 0) {
         G2_SetBG0Offset(bgConfig->bgs[BG_LAYER_MAIN_0].xOffset, bgConfig->bgs[BG_LAYER_MAIN_0].yOffset);
     }
@@ -2565,8 +2692,35 @@ static void RunScheduledScrolls(BgConfig *bgConfig)
 
 void Bg_ScheduleScroll(BgConfig *bgConfig, u8 bgLayer, u8 bgUpdateOffsetOp, int val)
 {
-    UpdateBgOffsetWithVal(&bgConfig->bgs[bgLayer], bgUpdateOffsetOp, val);
+    Background *bg = &bgConfig->bgs[bgLayer];
+    int prevX = bg->xOffset;
+    int prevY = bg->yOffset;
+
+    UpdateBgOffsetWithVal(bg, bgUpdateOffsetOp, val);
     bgConfig->scrollScheduled |= (1 << bgLayer);
+
+    if (bg->scrollBlendStage == 1) {
+        prevX = bg->scrollBlendFromX;
+        prevY = bg->scrollBlendFromY;
+    }
+
+    u8 widthTiles = 0, heightTiles = 0;
+
+    GetBgScreenTileDimensions(bg->screenSize, &widthTiles, &heightTiles);
+
+    int dx = BgBlend_WrapDelta(bg->xOffset - prevX, widthTiles * TILE_WIDTH_PIXELS);
+    int dy = BgBlend_WrapDelta(bg->yOffset - prevY, heightTiles * TILE_HEIGHT_PIXELS);
+
+    if (gSystem.fps60 && gSystem.logicTick && gSystem.execTickDiv != 1 && bg->type == BG_TYPE_STATIC
+        && BgBlend_Abs(dx) <= BG_BLEND_MAX_MOVE
+        && BgBlend_Abs(dy) <= BG_BLEND_MAX_MOVE) {
+        bg->scrollBlendFromX = bg->xOffset - dx;
+        bg->scrollBlendFromY = bg->yOffset - dy;
+        bg->scrollBlendStage = 1;
+        BgBlend_Touch(bgConfig);
+    } else {
+        bg->scrollBlendStage = 0;
+    }
 }
 
 void Bg_ScheduleAffineRotation(BgConfig *bgConfig, u8 bgLayer, u8 bgAffineUpdateOp, u16 val)

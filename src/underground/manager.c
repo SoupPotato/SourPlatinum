@@ -8,6 +8,10 @@
 #include "constants/field_base_tiles.h"
 #include "constants/map_object.h"
 
+#include "constants/field_base_tiles.h"
+#include "generated/map_headers.h"
+#include "generated/vars_flags.h"
+
 #include "struct_decls/map_object.h"
 
 #include "field/field_system.h"
@@ -29,13 +33,18 @@
 #include "communication_information.h"
 #include "communication_system.h"
 #include "coordinates.h"
+#include "field_map_change.h"
 #include "field_system.h"
 #include "game_options.h"
 #include "graphics.h"
 #include "heap.h"
+#include "map_object_move.h"
+#include "menu.h"
 #include "message.h"
+#include "player_avatar.h"
 #include "render_window.h"
 #include "save_player.h"
+#include "sourplatinum_config.h"
 #include "savedata.h"
 #include "string_gf.h"
 #include "string_template.h"
@@ -544,6 +553,38 @@ void UndergroundMan_OpenMenu(void)
         CommSys_SendMessage(27);
         CommSys_Dummy();
     }
+}
+
+BOOL UndergroundMan_TryEnterHideaway(int dir)
+{
+    if (dir < DIR_NORTH || dir > DIR_EAST) {
+        return FALSE;
+    }
+
+    PlayerAvatar *playerAvatar = sUndergroundMan->fieldSystem->playerAvatar;
+    int x = PlayerAvatar_GetXPos(playerAvatar) + MapObject_GetDxFromDir(dir);
+    int z = PlayerAvatar_GetZPos(playerAvatar) + MapObject_GetDzFromDir(dir);
+
+    const HideawayEntrance *entrance = FieldMapChange_GetHideawayEntrance(x, z);
+
+#if SP_DEBUG_ANY_WALL_HIDEAWAY
+    if (entrance == NULL && TerrainCollisionManager_CheckCollision(sUndergroundMan->fieldSystem, x, z)) {
+        entrance = FieldMapChange_GetAnyHideawayEntrance();
+    }
+#endif
+
+    if (entrance == NULL) {
+        return FALSE;
+    }
+
+    FieldSystem *fieldSystem = sUndergroundMan->fieldSystem;
+    VarsFlags *varsFlags = SaveData_GetVarsFlags(fieldSystem->saveData);
+
+    *VarsFlags_GetVarAddress(varsFlags, VAR_HIDEAWAY_RETURN_X) = PlayerAvatar_GetXPos(playerAvatar);
+    *VarsFlags_GetVarAddress(varsFlags, VAR_HIDEAWAY_RETURN_Z) = PlayerAvatar_GetZPos(playerAvatar);
+    *VarsFlags_GetVarAddress(varsFlags, VAR_HIDEAWAY_RETURN_DIR) = CommPlayer_GetOppositeDir(dir);
+    FieldSystem_StartEnterHideaway(fieldSystem, entrance);
+    return TRUE;
 }
 
 void UndergroundMan_ProgressInteractCooldown(void)

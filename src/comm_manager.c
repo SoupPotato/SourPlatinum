@@ -241,6 +241,13 @@ void CommManager_StartUnderground(SaveData *saveData)
     CommManager_SetTask(CommTask_StartUnderground, 50);
 }
 
+void CommManager_SkipUndergroundStartDelay(void)
+{
+    if (sCommMan != NULL && sCommMan->task == CommTask_StartUnderground) {
+        sCommMan->timer = 0;
+    }
+}
+
 /**
  * @brief Shuts down and ends the Communication Manager for Underground play
  */

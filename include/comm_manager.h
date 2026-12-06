@@ -10,6 +10,7 @@
 
 BOOL CommManager_IsInitialized(void);
 void CommManager_StartUnderground(SaveData *saveData);
+void CommManager_SkipUndergroundStartDelay(void);
 void CommManager_EndUnderground(void);
 void CommManager_ResetUnderground(void);
 void CommManager_SetPauseUnderground(BOOL pause);

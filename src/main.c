@@ -27,6 +27,8 @@
 #include "sound_system.h"
 #include "sprite.h"
 #include "sys_task_manager.h"
+#include "frame_profile.h"
+#include "sourplatinum_config.h"
 #include "system.h"
 #include "timer.h"
 #include "touch_pad.h"
@@ -63,6 +65,73 @@ static Application sApplication;
 static PMBackLightSwitch sSavedBacklightState;
 BOOL gIgnoreCartridgeForWake;
 extern const ApplicationManagerTemplate gOpeningCutsceneAppTemplate;
+
+#if SP_DEBUG_PROFILE
+#define FRAME_PROFILE_60_TICKS 8728 // 16.67 ms at 523,656 ticks per second
+
+FrameProfile gFrameProfile;
+
+static u64 sProfilePassStart;
+static u64 sProfileWaitTotal;
+static u64 sProfileAppTotal;
+static u32 sProfilePassVBlank;
+
+static inline u16 FrameProfile_Clamp(u64 ticks)
+{
+    return ticks > 0xFFFF ? 0xFFFF : (u16)ticks;
+}
+
+static void FrameProfile_Begin(void)
+{
+    gFrameProfile.magic = FRAME_PROFILE_MAGIC;
+    sProfilePassStart = OS_GetTick();
+    sProfileWaitTotal = 0;
+    sProfileAppTotal = 0;
+    sProfilePassVBlank = gSystem.vblankIsrCounter;
+}
+
+static void FrameProfile_End(void)
+{
+    u64 wall = OS_GetTick() - sProfilePassStart;
+    u64 busy = wall > sProfileWaitTotal ? wall - sProfileWaitTotal : 0;
+    u32 expectedVBlanks = gSystem.fps60 ? 1 : 2;
+    u32 pos = gFrameProfile.ringPos % FRAME_PROFILE_RING;
+
+    gFrameProfile.busy[pos] = FrameProfile_Clamp(busy);
+    gFrameProfile.app[pos] = FrameProfile_Clamp(sProfileAppTotal);
+    gFrameProfile.ringPos++;
+    gFrameProfile.passes++;
+
+    if (busy > FRAME_PROFILE_60_TICKS) {
+        gFrameProfile.slowPasses60++;
+    }
+
+    if (gSystem.vblankIsrCounter - sProfilePassVBlank > expectedVBlanks) {
+        gFrameProfile.droppedPasses++;
+    }
+}
+
+#define PROFILE_BEGIN()       FrameProfile_Begin()
+#define PROFILE_END()         FrameProfile_End()
+#define PROFILE_WAIT_BEGIN()  u64 profileWaitStart = OS_GetTick()
+#define PROFILE_WAIT_END()    sProfileWaitTotal += OS_GetTick() - profileWaitStart
+#define PROFILE_APP_BEGIN()   u64 profileAppStart = OS_GetTick()
+#define PROFILE_APP_END()     sProfileAppTotal += OS_GetTick() - profileAppStart
+#else
+#define PROFILE_BEGIN()
+#define PROFILE_END()
+#define PROFILE_WAIT_BEGIN()
+#define PROFILE_WAIT_END()
+#define PROFILE_APP_BEGIN()
+#define PROFILE_APP_END()
+#endif
+
+static u32 sLastLogicVBlank = 0;
+
+#if SP_DEBUG_TWL_WIFI_TEST
+void TwlWifiTest_Run(void);
+void TwlWifiBg_Update(void);
+#endif
 
 void NitroMain(void)
 {
@@ -127,10 +196,21 @@ void NitroMain(void)
     gIgnoreCartridgeForWake = FALSE;
 
     while (TRUE) {
+        PROFILE_BEGIN();
         CheckHeapCanary();
         HandleConsoleFold();
 
-        gSystem.logicTick = !gSystem.fps60 || (gSystem.vblankIsrCounter & 1) == 0;
+        if (!gSystem.fps60) {
+            gSystem.logicTick = TRUE;
+        } else if (!gSystem.logicTick || gSystem.vblankIsrCounter - sLastLogicVBlank >= 2) {
+            gSystem.logicTick = TRUE;
+        } else {
+            gSystem.logicTick = FALSE;
+        }
+
+        if (gSystem.logicTick) {
+            sLastLogicVBlank = gSystem.vblankIsrCounter;
+        }
 
         if (gSystem.logicTick) {
             ReadKeypadAndTouchpad();
@@ -149,21 +229,46 @@ void NitroMain(void)
             CheckHeapCanary();
 
             if (gSystem.logicTick) {
+                PROFILE_APP_BEGIN();
                 RunApplication();
+                PROFILE_APP_END();
+#if SP_DEBUG_TWL_WIFI_TEST == 4
+                TwlWifiBg_Update();
+#endif
             }
 
+#if SP_DEBUG_PROFILE
+            u64 profTasksStart = OS_GetTick();
+#endif
             SysTaskManager_ExecuteTasks(gSystem.mainTaskMgr);
+#if SP_DEBUG_PROFILE
+            if (gSystem.logicTick) {
+                gFrameProfile.logicParts[8] += (u32)(OS_GetTick() - profTasksStart);
+                gFrameProfile.logicPasses++;
+            } else {
+                gFrameProfile.logicParts[14] += (u32)(OS_GetTick() - profTasksStart);
+            }
+            {
+                u32 t = (u32)(OS_GetTick() - profTasksStart);
+                if (t > gFrameProfile.tasksMax) {
+                    gFrameProfile.tasksMax = t;
+                }
+            }
+#endif
 
             if (gSystem.logicTick) {
                 SysTaskManager_ExecuteTasks(gSystem.printTaskMgr);
             }
 
             if (!gSystem.fps60 && !gSystem.frameCounter) {
+                PROFILE_WAIT_BEGIN();
                 OS_WaitIrq(TRUE, OS_IE_V_BLANK);
+                PROFILE_WAIT_END();
                 gSystem.vblankCounter++;
             }
         }
 
+        LPROF_BEGIN(rtc);
         if (gSystem.logicTick) {
             UpdateRTC();
             PlayTime_IncrementTimer();
@@ -175,14 +280,24 @@ void NitroMain(void)
         } else {
             sub_020241CC();
             SysTaskManager_ExecuteTasks(gSystem.printTaskMgr);
-            Bg_ApplyFinalOffsets();
         }
+        LPROF_END(rtc, 12);
 
         if (!gSystem.logicTick && gSystem.vblankCallbackEveryTick) {
             SpriteList_ReplayDrawLog();
         }
 
-        OS_WaitIrq(TRUE, OS_IE_V_BLANK);
+        {
+            PROFILE_WAIT_BEGIN();
+            OS_WaitIrq(TRUE, OS_IE_V_BLANK);
+            PROFILE_WAIT_END();
+        }
+
+        if (gSystem.logicTick) {
+            Bg_ApplyMidOffsets();
+        } else {
+            Bg_ApplyFinalOffsets();
+        }
 
         gSystem.vblankCounter++;
         gSystem.frameCounter = 0;
@@ -192,15 +307,41 @@ void NitroMain(void)
             ExecScreenFade();
         }
 
+#if SP_DEBUG_PROFILE
+        u64 profCbStart = OS_GetTick();
+#endif
         if (gSystem.vblankCallback != NULL && (gSystem.logicTick || gSystem.vblankCallbackEveryTick)) {
             gSystem.vblankCallback(gSystem.vblankCallbackData);
         }
+#if SP_DEBUG_PROFILE
+        gFrameProfile.logicParts[gSystem.logicTick ? 10 : 15] += (u32)(OS_GetTick() - profCbStart);
+        {
+            u32 t = (u32)(OS_GetTick() - profCbStart);
+            if (t > gFrameProfile.cbMax) {
+                gFrameProfile.cbMax = t;
+            }
+        }
+#endif
 
         if (gSystem.logicTick) {
+            LPROF_BEGIN(snd);
             SoundSystem_Tick();
+            LPROF_END(snd, 11);
         }
 
+#if SP_DEBUG_PROFILE
+        u64 profPostStart = OS_GetTick();
+#endif
         SysTaskManager_ExecuteTasks(gSystem.postVBlankTaskMgr);
+#if SP_DEBUG_PROFILE
+        {
+            u32 t = (u32)(OS_GetTick() - profPostStart);
+            if (t > gFrameProfile.postMax) {
+                gFrameProfile.postMax = t;
+            }
+        }
+#endif
+        PROFILE_END();
     }
 }
 

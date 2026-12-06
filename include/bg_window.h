@@ -137,6 +137,12 @@ typedef struct Background {
     int lastFinalY;
     u8 lastFinalValid;
     u8 blendPending;
+    u8 midPending;
+    u8 scrollBlendStage;
+    int midX;
+    int midY;
+    int scrollBlendFromX;
+    int scrollBlendFromY;
 } Background;
 
 typedef struct BgConfig {
@@ -187,6 +193,10 @@ void Bg_FreeTilemapBuffer(BgConfig *bgConfig, u8 bgLayer);
 void Bg_SetPriority(u8 bgLayer, u8 priority);
 void Bg_ToggleLayer(u8 bgLayer, u8 enable);
 void Bg_SetOffset(BgConfig *bgConfig, u8 bgLayer, u8 bgOffsetUpdateOp, int val);
+void Bg_SetOffsetNoBlend(BgConfig *bgConfig, u8 bgLayer, u8 bgOffsetUpdateOp, int val);
+void Bg_ScheduleScrollNoBlend(BgConfig *bgConfig, u8 bgLayer, u8 bgUpdateOffsetOp, int val);
+void Bg_SetOffsetAtVBlank(BgConfig *bgConfig, u8 bgLayer, int x, int y);
+void Bg_ApplyMidOffsets(void);
 void Bg_ApplyFinalOffsets(void);
 void Bg_ClearBlendRegistry(void);
 int Bg_GetXOffset(BgConfig *bgConfig, enum BgLayer bgLayer);

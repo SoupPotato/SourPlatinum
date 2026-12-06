@@ -3,6 +3,7 @@
 #include <nitro.h>
 #include <string.h>
 
+#include "frame_profile.h"
 #include "heap.h"
 #include "sys_task.h"
 #include "sys_task_manager.h"
@@ -164,7 +165,20 @@ void OverworldAnimManagerList_Render(OverworldAnimManagerList *managerList)
         u32 flags = OverworldAnimManager_GetFlags(iter, OVERWORLD_ANIM_MANAGER_ACTIVE_FLAG | OVERWORLD_ANIM_MANAGER_TICKING_FLAG);
 
         if (flags == (OVERWORLD_ANIM_MANAGER_ACTIVE_FLAG | OVERWORLD_ANIM_MANAGER_TICKING_FLAG)) {
+#if SP_DEBUG_PROFILE
+            {
+                u64 t0 = OS_GetTick();
+                int k;
+                OverworldAnimManager_CallRenderFunc(iter);
+                for (k = 0; k < 15 && gFrameProfile.fxFunc[k] != 0 && gFrameProfile.fxFunc[k] != (u32)iter->renderFunc; k++) {
+                }
+                gFrameProfile.fxFunc[k] = (u32)iter->renderFunc;
+                gFrameProfile.fxTicks[k] += (u32)(OS_GetTick() - t0);
+                gFrameProfile.fxCalls[k]++;
+            }
+#else
             OverworldAnimManager_CallRenderFunc(iter);
+#endif
         }
 
         iter++;

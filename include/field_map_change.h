@@ -46,6 +46,23 @@ void FieldTask_ChangeMapByFieldWarp(FieldTask *task, const Location *location, e
 void FieldSystem_StartMapChangeWarpTask(FieldSystem *fieldSystem, int param1, int param2);
 MapChangeUndergroundContext *MapChangeUndergroundContext_New(FieldSystem *fieldSystem);
 void FieldTask_SetUndergroundMapChange(FieldSystem *fieldSystem);
+typedef struct HideawayEntrance {
+    u16 x;
+    u16 z;
+    u16 mapHeaderID;
+    u16 destX;
+    u16 destZ;
+    u8 destDir;
+    u8 cell;
+    u8 exitDir;
+    u8 side;
+} HideawayEntrance;
+
+const HideawayEntrance *FieldMapChange_GetHideawayEntrance(int x, int z);
+const HideawayEntrance *FieldMapChange_GetAnyHideawayEntrance(void);
+void FieldMapChange_GetHideawayMapPosition(const HideawayEntrance *entrance, int *x, int *z);
+void FieldSystem_StartEnterHideaway(FieldSystem *fieldSystem, const HideawayEntrance *entrance);
+void FieldTask_ReturnToUndergroundFromHideaway(FieldTask *task, int exitDir);
 BOOL FieldTask_MapChangeToUnderground(FieldTask *task);
 BOOL FieldTask_MapChangeFromUnderground(FieldTask *task);
 FieldTaskFunc FieldMapChange_GetMapChangeUndergroundTask(const FieldSystem *fieldSystem);

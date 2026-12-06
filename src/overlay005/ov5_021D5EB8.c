@@ -29,6 +29,9 @@
 #include "sprite_util.h"
 #include "sys_task.h"
 #include "sys_task_manager.h"
+#include "system.h"
+
+#define WEATHER_TASK_COUNT 32
 
 typedef struct UnkStruct_ov5_021D5EF8_t {
     UnkStruct_ov5_021D6594 *unk_00;
@@ -307,6 +310,7 @@ static void ov5_021D879C(SysTask *param0, void *param1);
 static void ov5_021D8948(SysTask *param0, void *param1);
 static void ov5_021D8D08(SysTask *param0, void *param1);
 static void ov5_021D8FF8(SysTask *param0, void *param1);
+static void Weather_ColdMistTask(SysTask *param0, void *param1);
 static void ov5_021D9464(SysTask *param0, void *param1);
 static void ov5_021D97E8(SysTask *param0, void *param1);
 static void ov5_021D9FF8(SysTask *param0, void *param1);
@@ -403,7 +407,7 @@ void ov5_021D5F24(UnkStruct_ov5_021D5EF8 *param0, int param1)
     BOOL v0;
 
     GF_ASSERT(param0->unk_0C == 6);
-    GF_ASSERT(param1 < 31);
+    GF_ASSERT(param1 < WEATHER_TASK_COUNT);
 
     if (param0->unk_04 == param1) {
         return;
@@ -425,7 +429,7 @@ BOOL ov5_021D5F7C(UnkStruct_ov5_021D5EF8 *param0, int param1)
 {
     int v0;
 
-    GF_ASSERT(param1 < 31);
+    GF_ASSERT(param1 < WEATHER_TASK_COUNT);
 
     if (param0->unk_0C != 6) {
         param0->unk_10 = param1;
@@ -727,7 +731,7 @@ static const UnkStruct_ov5_021F8D90 Unk_ov5_021F8D90[11] = {
     { 0x3A, 0x3B, 0x3C }
 };
 
-static UnkStruct_ov5_021D69B8 Unk_ov5_02201D78[31] = {
+static UnkStruct_ov5_021D69B8 Unk_ov5_02201D78[WEATHER_TASK_COUNT] = {
     { 0xffff, 0xffff, sizeof(u32), NULL, NULL, 0x0, 0x0, NULL, ov5_021D7604 },
     { 0xffff, 0x5, sizeof(UnkStruct_ov5_021DAC68), NULL, NULL, 0x0, 0x0, NULL, ov5_021DAC68 },
     { 0x0, 0xffff, sizeof(UnkStruct_ov5_021D9984), NULL, NULL, 0x0, 0x0, NULL, ov5_021D7658 },
@@ -758,7 +762,8 @@ static UnkStruct_ov5_021D69B8 Unk_ov5_02201D78[31] = {
     { 0xffff, 0xffff, sizeof(UnkStruct_ov5_021D84D4), NULL, NULL, 0x0, 0x0, NULL, ov5_021DB40C },
     { 0xffff, 0xffff, sizeof(UnkStruct_ov5_021D84D4), NULL, NULL, 0x0, 0x0, NULL, ov5_021DB438 },
     { 0xffff, 0xffff, sizeof(UnkStruct_ov5_021D84D4), NULL, NULL, 0x0, 0x0, NULL, ov5_021DB460 },
-    { 0xffff, 0xffff, sizeof(UnkStruct_ov5_021D84D4), NULL, NULL, 0x0, 0x0, NULL, ov5_021DB48C }
+    { 0xffff, 0xffff, sizeof(UnkStruct_ov5_021D84D4), NULL, NULL, 0x0, 0x0, NULL, ov5_021DB48C },
+    { 0x1, 0xffff, sizeof(UnkStruct_ov5_021D9984), NULL, NULL, 0x0, 0x0, NULL, Weather_ColdMistTask }
 };
 
 static void ov5_021D61D0(UnkStruct_ov5_021D61D0 *param0)
@@ -877,7 +882,7 @@ void ov5_021D63A4(UnkStruct_ov5_021D6594 **param0)
     int v0;
 
     if (*param0 != NULL) {
-        for (v0 = 0; v0 < 31; v0++) {
+        for (v0 = 0; v0 < WEATHER_TASK_COUNT; v0++) {
             ov5_021D68B8(*param0, v0);
         }
 
@@ -946,7 +951,7 @@ int ov5_021D64D0(UnkStruct_ov5_021D6594 *param0, int param1)
 {
     UnkStruct_ov5_021D69B8 *v0;
 
-    if (param1 >= 31) {
+    if (param1 >= WEATHER_TASK_COUNT) {
         return 0;
     }
 
@@ -1151,6 +1156,10 @@ static BOOL ov5_021D676C(UnkStruct_ov5_021D6594 *param0, int param1, int param2,
 
     if (v0->unk_08->unk_B88 == NULL) {
         return 0;
+    }
+
+    if (v0->unk_18 == ov5_021DB144) {
+        SysTask_SetTickDiv(v0->unk_08->unk_B88, 1);
     }
 
     v0->unk_10 = 3;
@@ -1642,7 +1651,7 @@ static VecFx32 ov5_021D7010(UnkStruct_ov5_021D6FA8 *param0)
     return *v0;
 }
 
-static void ov5_021D7028(fx32 *param0, fx32 *param1, UnkStruct_ov5_021DB4B8 *param2)
+static void ov5_021D7028_Delta(const VecFx32 *target, fx32 *param0, fx32 *param1, UnkStruct_ov5_021DB4B8 *param2)
 {
     VecFx32 v0;
     fx32 v1, v2;
@@ -1651,7 +1660,7 @@ static void ov5_021D7028(fx32 *param0, fx32 *param1, UnkStruct_ov5_021DB4B8 *par
     int v7;
     fx32 v8;
 
-    v0 = *(NNS_G3dGlbGetCameraTarget());
+    v0 = *target;
     v5 = (v0.x - param2->unk_B8C.x);
     v6 = (v0.z - param2->unk_B8C.z);
     v8 = FX_Div(FX32_CONST(4), FX32_CONST(3));
@@ -1691,12 +1700,19 @@ static void ov5_021D7028(fx32 *param0, fx32 *param1, UnkStruct_ov5_021DB4B8 *par
         v2 = FX_Mul(v2, v7);
     }
 
-    if ((v1 + v2) != 0) {
-        param2->unk_B8C = v0;
-    }
-
     *param0 = v1;
     *param1 = v2;
+}
+
+static void ov5_021D7028(fx32 *param0, fx32 *param1, UnkStruct_ov5_021DB4B8 *param2)
+{
+    VecFx32 v0 = *(NNS_G3dGlbGetCameraTarget());
+
+    ov5_021D7028_Delta(&v0, param0, param1, param2);
+
+    if ((*param0 + *param1) != 0) {
+        param2->unk_B8C = v0;
+    }
 }
 
 static void ov5_021D717C(UnkStruct_ov5_021DB4B8 *param0, int *param1, int *param2)
@@ -3487,6 +3503,94 @@ static void ov5_021D8FF8(SysTask *param0, void *param1)
     }
 }
 
+static void Weather_SpawnNoSnow(UnkStruct_ov5_021DB4B8 *param0, int param1)
+{
+}
+
+static void Weather_ColdMistTask(SysTask *param0, void *param1)
+{
+    UnkStruct_ov5_021DB4B8 *v0 = (UnkStruct_ov5_021DB4B8 *)param1;
+    UnkStruct_ov5_021D9984 *v5 = (UnkStruct_ov5_021D9984 *)v0->unk_B98;
+    int v6;
+    int v7;
+
+    switch (v0->unk_BA2) {
+    case 0:
+        ov5_021D7210(&v5->unk_00, v0, 1, 30, 6, 3, -5, 2, 1, Weather_SpawnNoSnow);
+        ov5_021D7308(&v5->unk_4C, &v5->unk_1C, v0->unk_00->fieldSystem->fogMan, 3, 0x6F6F + -0x200, GX_RGB(24, 24, 24), 2, v0->unk_BA4);
+        v5->unk_B4[0] = 8;
+        v5->unk_B4[1] = 0;
+        v0->unk_BA2 = 1;
+        break;
+    case 1:
+        v6 = ov5_021D7244(&v5->unk_00);
+
+        if (v5->unk_B4[0] > 0) {
+            v5->unk_B4[0]--;
+        } else {
+            v7 = ov5_021D735C(&v5->unk_4C, &v5->unk_1C, v0->unk_BA4);
+
+            if ((v7 == 1) && (v6 == 3)) {
+                v0->unk_BA2 = 3;
+            }
+        }
+        break;
+    case 2:
+        ov5_021D7210(&v5->unk_00, v0, 6, 3, 6, 3, -5, 2, 1, Weather_SpawnNoSnow);
+
+        if (v0->unk_BA4 != 0) {
+            v5->unk_1C.unk_00 = v0->unk_00->fieldSystem->fogMan;
+            ov5_021D7384(v5->unk_1C.unk_00, 3, 0x6F6F + -0x200, GX_RGB(24, 24, 24));
+            ov5_021D74D4(&v5->unk_1C);
+        }
+
+        v5->unk_B4[1] = 0;
+        v0->unk_BA2 = 3;
+        break;
+    case 3:
+        if (v0->unk_BA6 == 5) {
+            ov5_021D7238(&v5->unk_00, 0, 30, 5, -3);
+
+            if (v0->unk_BA4 != 0) {
+                ov5_021D749C(&v5->unk_1C, 1, 0);
+            }
+
+            v5->unk_B4[0] = 0;
+            v0->unk_BA2 = 4;
+        }
+        break;
+    case 4:
+        v6 = ov5_021D7244(&v5->unk_00);
+
+        if (v5->unk_B4[0] > 0) {
+            v5->unk_B4[0]--;
+        } else {
+            if (v0->unk_BA4 != 0) {
+                v7 = ov5_021D74B8(&v5->unk_1C);
+            } else {
+                v7 = 1;
+            }
+
+            if ((v7 == 1) && (v6 == 3)) {
+                v0->unk_BA2 = 5;
+            }
+        }
+        break;
+    case 5:
+        if (v0->unk_BA4 != 0) {
+            FogManager_ApplyParameters(v5->unk_1C.unk_00, FOG_PARAMETER_ENABLED, FALSE, GX_FOGBLEND_COLOR_ALPHA, GX_FOGSLOPE_0x8000, 0);
+        }
+
+        {
+            UnkStruct_ov5_021D69B8 *v8 = v0->unk_04;
+            ov5_021D69B8(v8);
+        }
+        break;
+    default:
+        break;
+    }
+}
+
 static void ov5_021D92C4(UnkStruct_ov5_021DB4B8 *param0, int param1)
 {
     int v0;
@@ -5118,6 +5222,30 @@ static void ov5_021DB04C(SysTask *param0, void *param1)
     }
 }
 
+static void ForestShadow_ScrollInBetween(UnkStruct_ov5_021DB4B8 *v0, UnkStruct_ov5_021DB144 *v1)
+{
+    Camera *camera = v0->unk_00->fieldSystem->camera;
+
+    if (camera == NULL || camera->targetPos == NULL) {
+        return;
+    }
+
+    const VecFx32 *rendered = NNS_G3dGlbGetCameraTarget();
+    VecFx32 mid;
+    fx32 dx, dy;
+
+    mid.x = rendered->x + ((camera->targetPos->x - rendered->x) >> 1);
+    mid.y = rendered->y + ((camera->targetPos->y - rendered->y) >> 1);
+    mid.z = rendered->z + ((camera->targetPos->z - rendered->z) >> 1);
+
+    ov5_021D7028_Delta(&mid, &dx, &dy, v0);
+    dy = FX_Mul(dy, FX32_CONST(0.75));
+
+    int sway = Unk_ov5_02201D38[v1->unk_B4 / 8];
+
+    Bg_SetOffsetAtVBlank(v0->unk_00->fieldSystem->bgConfig, 2, ((v1->unk_AC + dx) >> FX32_SHIFT) + sway, (v1->unk_B0 + dy) >> FX32_SHIFT);
+}
+
 static void ov5_021DB144(SysTask *param0, void *param1)
 {
     UnkStruct_ov5_021DB4B8 *v0 = (UnkStruct_ov5_021DB4B8 *)param1;
@@ -5126,6 +5254,14 @@ static void ov5_021DB144(SysTask *param0, void *param1)
     BOOL v3;
 
     v1 = (UnkStruct_ov5_021DB144 *)v0->unk_B98;
+
+    if (gSystem.fps60 && !gSystem.logicTick) {
+        if (v0->unk_BA2 != 5 && v0->unk_BA2 != 0) {
+            ForestShadow_ScrollInBetween(v0, v1);
+        }
+
+        return;
+    }
 
     switch (v0->unk_BA2) {
     case 0:
@@ -5222,8 +5358,8 @@ static void ov5_021DB144(SysTask *param0, void *param1)
 
         v5 = Unk_ov5_02201D38[v1->unk_B4 / 8];
 
-        Bg_ScheduleScroll(v0->unk_00->fieldSystem->bgConfig, 2, 0, (v1->unk_AC >> FX32_SHIFT) + v5);
-        Bg_ScheduleScroll(v0->unk_00->fieldSystem->bgConfig, 2, 3, (v1->unk_B0 >> FX32_SHIFT));
+        Bg_ScheduleScrollNoBlend(v0->unk_00->fieldSystem->bgConfig, 2, 0, (v1->unk_AC >> FX32_SHIFT) + v5);
+        Bg_ScheduleScrollNoBlend(v0->unk_00->fieldSystem->bgConfig, 2, 3, (v1->unk_B0 >> FX32_SHIFT));
     }
 }
 

@@ -14,6 +14,19 @@ typedef struct {
     u8 animationData[18][2];
 } TextureAnimationData;
 
+#define ANIMATION_CONTINUES 0xfe
+#define ANIMATION_STEPS_PER_ENTRY 17
+
+static const u8 *TextureAnimation_Step(const TextureAnimationData *animation, int frame)
+{
+    while (frame >= ANIMATION_STEPS_PER_ENTRY && animation->animationData[ANIMATION_STEPS_PER_ENTRY][0] == ANIMATION_CONTINUES) {
+        frame -= ANIMATION_STEPS_PER_ENTRY;
+        animation++;
+    }
+
+    return animation->animationData[frame];
+}
+
 typedef struct {
     u8 *textureData;
     int textureSize;
@@ -121,15 +134,15 @@ void TextureResourceManager_Free(FieldTextureManager *textureManager)
             continue;
         }
 
-        if (textureSlot->animationData->animationData[textureSlot->currentFrame][1] <= textureSlot->frameCounter) {
+        if (TextureAnimation_Step(textureSlot->animationData, textureSlot->currentFrame)[1] <= textureSlot->frameCounter) {
             textureSlot->frameCounter = 0;
             textureSlot->currentFrame++;
 
-            if (textureSlot->animationData->animationData[textureSlot->currentFrame][0] == 0xff) {
+            if (TextureAnimation_Step(textureSlot->animationData, textureSlot->currentFrame)[0] == 0xff) {
                 textureSlot->currentFrame = 0;
             }
 
-            VramTransfer_Request(NNS_GFD_DST_3D_TEX_VRAM, (u32)textureSlot->textureData, GetTextureDataVRAMBuffer(textureSlot->textureResource, textureSlot->animationData->animationData[textureSlot->currentFrame][0]), textureSlot->textureSize);
+            VramTransfer_Request(NNS_GFD_DST_3D_TEX_VRAM, (u32)textureSlot->textureData, GetTextureDataVRAMBuffer(textureSlot->textureResource, TextureAnimation_Step(textureSlot->animationData, textureSlot->currentFrame)[0]), textureSlot->textureSize);
         } else {
             textureSlot->frameCounter++;
         }

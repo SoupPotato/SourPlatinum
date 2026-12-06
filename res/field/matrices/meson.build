@@ -294,7 +294,19 @@ matrix_data_srcs = files(
     'map_matrix_285.json',
     'map_matrix_286.json',
     'map_matrix_287.json',
-    'map_matrix_288.json'
+    'map_matrix_288.json',
+    'map_matrix_289.json',
+    'map_matrix_290.json',
+    'map_matrix_291.json',
+    'map_matrix_292.json',
+    'map_matrix_293.json',
+    'map_matrix_294.json',
+    'map_matrix_295.json',
+    'map_matrix_296.json',
+    'map_matrix_297.json',
+    'map_matrix_298.json',
+    'map_matrix_299.json',
+    'map_matrix_300.json'
 )
 
 map_matrix_narc = custom_target('map_matrix.narc',

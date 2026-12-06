@@ -81,6 +81,7 @@
 #include "unk_0201567C.h"
 
 #include "res/text/bank/battle_strings.h"
+#include "data/custom_battle_backgrounds.h"
 
 typedef struct TrainerEncounterData {
     BattleSystem *battleSys;
@@ -5433,7 +5434,7 @@ static void SysTask_SetupUI(SysTask *task, void *data)
     BgConfig *bgConfig = BattleSystem_GetBgConfig(uiSetupTaskData->battleSys);
     PaletteData *paletteData = BattleSystem_GetPaletteData(uiSetupTaskData->battleSys);
     int terrain = BattleSystem_GetTerrain(uiSetupTaskData->battleSys);
-    int fadeTarget = sFadeTargets[BattleSystem_GetBackground(uiSetupTaskData->battleSys)];
+    int fadeTarget = sFadeTargets[BattleBackground_Source(BattleSystem_GetBackground(uiSetupTaskData->battleSys))];
 
     uiSetupTaskData->frameCount++;
 
@@ -6483,8 +6484,8 @@ static void BattleDisplay_PlayMoveAnimation(BattleSystem *battleSys, BattlerData
     battlerContext.bgTiles = BattleSystem_GetBgTileSnapshot(battleSys);
     battlerContext.bgPaletteBuffer = BattleSystem_GetBgPaletteSnapshot(battleSys);
     battlerContext.battleBgRef.narcID = 7;
-    battlerContext.battleBgRef.tilesNarcMemberIdx = 3 + BattleSystem_GetBackground(battleSys);
-    battlerContext.battleBgRef.paletteNarcMemberIdx = 172 + BattleSystem_GetBackground(battleSys) * 3 + BattleSystem_GetBackgroundTimeOffset(battleSys);
+    battlerContext.battleBgRef.tilesNarcMemberIdx = BattleBackground_TilesNarcIndex(BattleSystem_GetBackground(battleSys));
+    battlerContext.battleBgRef.paletteNarcMemberIdx = BattleBackground_PaletteNarcIndex(BattleSystem_GetBackground(battleSys), BattleSystem_GetBackgroundTimeOffset(battleSys));
     battlerContext.battleBgRef.tilemapNarcMemberIdx = 2;
     battlerContext.battleBgRef.paletteDestStart = 0;
     battlerContext.battleBgRef.paletteSrcSize = 8;

@@ -2,6 +2,7 @@
 
 #include "billboard_vram_transfer.h"
 #include "easy3d.h"
+#include "frame_profile.h"
 #include "heap.h"
 
 enum BillboardAnimStatus {
@@ -23,6 +24,7 @@ enum BillboardResourceValue {
 static BillboardList *FindFirstFreeBillboardList(void);
 static void BillboardList_Reset(BillboardList *list);
 static void BillboardList_Draw(BillboardList *list);
+static void Billboard_ForgetFacingModels(void);
 static void UpdateTexPlttAddressesForCurrentFrame(Billboard *billboard);
 static void UpdateModelTextureAddresses(NNSG3dResMdl *model, const NNSG3dResTex *texture, u8 textureIdx);
 static void UpdateMaterialTextureAddresses(NNSG3dResMat *material, const NNSG3dResDictTexToMatIdxData *texToMatDict, u32 textureAddress);
@@ -102,6 +104,7 @@ void Billboard_Reset(Billboard *billboard)
 
 void BillboardLists_Create(int count, enum HeapID heapID)
 {
+    Billboard_ForgetFacingModels();
     GF_ASSERT(sBillboardLists == NULL);
 
     sBillboardLists = Heap_Alloc(heapID, sizeof(BillboardList) * count);
@@ -114,6 +117,7 @@ void BillboardLists_Create(int count, enum HeapID heapID)
 
 void BillboardLists_Delete(void)
 {
+    Billboard_ForgetFacingModels();
     for (int i = 0; i < sBillboardListCount; i++) {
         BillboardList_Delete(sBillboardLists + i);
     }
@@ -236,6 +240,107 @@ static BillboardList *FindFirstFreeBillboardList(void)
     return NULL;
 }
 
+#define FACING_MODEL_CACHE_SIZE 16
+
+typedef struct FacingModel {
+    const NNSG3dResMdl *model;
+    u32 sbc[2];
+} FacingModel;
+
+static FacingModel sFacingModels[FACING_MODEL_CACHE_SIZE];
+
+static void Billboard_ReadSbcStart(const NNSG3dResMdl *model, u32 *out)
+{
+    MI_CpuCopy8((const u8 *)model + model->ofsSbc, out, sizeof(u32) * 2);
+}
+
+static BOOL Billboard_IsFacingModel(const NNSG3dResMdl *model)
+{
+    for (int i = 0; i < FACING_MODEL_CACHE_SIZE; i++) {
+        if (sFacingModels[i].model == model) {
+            u32 sbc[2];
+
+            Billboard_ReadSbcStart(model, sbc);
+            return sbc[0] == sFacingModels[i].sbc[0] && sbc[1] == sFacingModels[i].sbc[1] && Easy3D_CanDrawFacingCamera(model);
+        }
+    }
+
+    return FALSE;
+}
+
+static void Billboard_RememberFacingModel(const NNSG3dResMdl *model)
+{
+    if (!Easy3D_CanDrawFacingCamera(model)) {
+        return;
+    }
+
+    int freeSlot = -1;
+
+    for (int i = 0; i < FACING_MODEL_CACHE_SIZE; i++) {
+        if (sFacingModels[i].model == model) {
+            freeSlot = i;
+            break;
+        }
+
+        if (freeSlot < 0 && sFacingModels[i].model == NULL) {
+            freeSlot = i;
+        }
+    }
+
+    if (freeSlot >= 0) {
+        sFacingModels[freeSlot].model = model;
+        Billboard_ReadSbcStart(model, sFacingModels[freeSlot].sbc);
+    }
+}
+
+static void Billboard_ForgetFacingModels(void)
+{
+    MI_CpuClear8(sFacingModels, sizeof(sFacingModels));
+}
+
+static BOOL Billboard_HasAnims(const NNSG3dRenderObj *renderObj)
+{
+    return renderObj->anmMat != NULL || renderObj->anmJnt != NULL || renderObj->anmVis != NULL;
+}
+
+static void Billboard_FaceCameraCallback(NNSG3dRS *rs)
+{
+    u32 mode = GX_MTXMODE_POSITION_VECTOR;
+    fx32 mtx[12];
+    fx32 viewScale[3];
+
+    Easy3D_ComputeFacingCamera(NNS_G3dGlbGetBaseTrans(), NNS_G3dGlbGetBaseRot(), NNS_G3dGlbGetBaseScale(), mtx, viewScale);
+
+    NNS_G3dGeBufferOP_N(G3OP_MTX_MODE, &mode, G3OP_MTX_MODE_NPARAMS);
+    NNS_G3dGeBufferOP_N(G3OP_MTX_LOAD_4x3, (u32 *)mtx, G3OP_MTX_LOAD_4x3_NPARAMS);
+    NNS_G3dGeBufferOP_N(G3OP_MTX_SCALE, (u32 *)viewScale, G3OP_MTX_SCALE_NPARAMS);
+
+    if (!Billboard_HasAnims(rs->pRenderObj)) {
+        Billboard_RememberFacingModel(rs->pRenderObj->resMdl);
+    }
+
+    rs->flag |= NNS_G3D_RSFLAG_SKIP;
+}
+
+static BOOL Billboard_IsOnScreen(const Billboard *billboard)
+{
+    fx32 scale = billboard->scale.x;
+
+    if (billboard->scale.y > scale) {
+        scale = billboard->scale.y;
+    }
+
+    if (scale < FX32_ONE) {
+        scale = FX32_ONE;
+    }
+
+    if (scale > 4 * FX32_ONE) {
+        return TRUE;
+    }
+
+    return Easy3D_IsSphereVisible(&billboard->pos, 48 * scale);
+}
+
 static void BillboardList_Draw(BillboardList *list)
 {
     MtxFx33 identityMatrix;
@@ -248,15 +353,20 @@ static void BillboardList_Draw(BillboardList *list)
 
     while (billboard != &list->sentinelData) {
         if (billboard->draw == TRUE) {
-            if (billboard->callback != NULL) {
+            if (billboard->callback != NULL && !Easy3D_IsInterpolatedFrame()) {
                 billboard->callback(billboard, billboard->callbackParam);
+            }
+
+            if (billboard->state == BILLBOARD_STATE_ACTIVE && !Billboard_IsOnScreen(billboard)) {
+                billboard = billboard->next;
+                continue;
             }
 
             Billboard_SetKeysAndBindModelSet(billboard);
 
             if (billboard->state == BILLBOARD_STATE_ACTIVE) {
                 UpdateTexPlttAddressesForCurrentFrame(billboard);
-            } else if (billboard->state == BILLBOARD_STATE_VRAM_TRANSFER) {
+            } else if (billboard->state == BILLBOARD_STATE_VRAM_TRANSFER && !Easy3D_IsInterpolatedFrame()) {
                 Billboard_TryRequestVRAMTransfer(billboard);
             }
 
@@ -266,7 +376,15 @@ static void BillboardList_Draw(BillboardList *list)
                 rotMatrix = &identityMatrix;
             }
 
-            Easy3D_DrawRenderObj(&billboard->renderObj, &billboard->pos, rotMatrix, &billboard->scale);
+            if (FPROF_NO_CULL()) {
+                NNS_G3dRenderObjResetCallBack(&billboard->renderObj);
+                Easy3D_DrawRenderObj(&billboard->renderObj, &billboard->pos, rotMatrix, &billboard->scale);
+            } else if (!Billboard_HasAnims(&billboard->renderObj) && Billboard_IsFacingModel(billboard->renderObj.resMdl)) {
+                Easy3D_DrawFacingCamera(&billboard->renderObj, &billboard->pos, rotMatrix, &billboard->scale);
+            } else {
+                NNS_G3dRenderObjSetCallBack(&billboard->renderObj, Billboard_FaceCameraCallback, NULL, NNS_G3D_SBC_BB, NNS_G3D_SBC_CALLBACK_TIMING_A);
+                Easy3D_DrawRenderObj(&billboard->renderObj, &billboard->pos, rotMatrix, &billboard->scale);
+            }
             ReleaseVRAMKeysAndModelSet(billboard);
         }
 

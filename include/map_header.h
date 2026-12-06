@@ -62,6 +62,7 @@ BOOL MapHeader_IsUnionRoom(const enum MapHeaderID mapHeaderID);
 BOOL MapHeader_HasFeebasTiles(const enum MapHeaderID mapHeaderID);
 BOOL MapHeader_IsTrophyGarden(const enum MapHeaderID mapHeaderID);
 BOOL MapHeader_IsAmitySquare(const enum MapHeaderID mapHeaderID);
+BOOL MapHeader_IsUndergroundHideaway(const enum MapHeaderID mapHeaderID);
 BOOL MapHeader_IsAzureFluteAllowed(const enum MapHeaderID mapHeaderID);
 BOOL MapHeader_IsPokemonCenter2F(const enum MapHeaderID mapHeaderID);
 enum EvolutionMethod MapHeader_GetMapEvolutionMethod(enum MapHeaderID mapHeaderID);

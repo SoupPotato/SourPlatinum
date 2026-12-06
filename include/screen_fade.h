@@ -59,6 +59,14 @@ typedef struct ScreenFade {
 void StartScreenFade(enum FadeMode mode, enum FadeType typeMain, enum FadeType typeSub, u16 color, int steps, int framesPerStep, enum HeapID heapID);
 void ExecScreenFade(void);
 BOOL IsScreenFadeDone(void);
+BOOL IsSubScreenWindowFadeActive(void);
+BOOL IsSubScreenCircleFadeActive(void);
+void SetSubScreenWindowSplit(int left, int top, int right, int bottom, int insidePlane, int outsidePlane);
+void ClearSubScreenWindowSplit(void);
+BOOL IsSubScreenWindowSplitActive(void);
+void ApplySubScreenWindowSplit(void);
+void RequestApplySubScreenWindowSplit(void);
+void ApplySubScreenWindowSplitToFadeLine(int line, int fadeLeft, int fadeRight);
 void FinishScreenFade(void);
 void ResetVisibleHardwareWindows(enum DSScreen screen);
 void ResetScreenMasterBrightness(enum DSScreen screen);

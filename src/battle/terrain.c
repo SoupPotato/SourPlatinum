@@ -145,7 +145,7 @@ void Terrain_LoadResources(Terrain *terrain)
     NARC *objNarc = NARC_ctor(NARC_INDEX_BATTLE__GRAPHIC__PL_BATT_OBJ, HEAP_ID_BATTLE);
     spriteSys = BattleSystem_GetSpriteSystem(terrain->battleSys);
     spriteMan = BattleSystem_GetSpriteManager(terrain->battleSys);
-    bgTimeOffset = BattleSystem_GetBackgroundTimeOffset(terrain->battleSys);
+    bgTimeOffset = BattleSystem_GetTerrainTimeOffset(terrain->battleSys);
 
     if (terrain->side == 0) {
         charNarcIdx = sTerrainSpriteSource_PlayerSide[terrain->terrainType];

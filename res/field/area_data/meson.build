@@ -86,6 +86,18 @@ area_data_srcs = files(
     'area_data_072.json',
     'area_data_073.json',
     'area_data_074.json',
+    'area_data_075.json',
+    'area_data_076.json',
+    'area_data_077.json',
+    'area_data_078.json',
+    'area_data_079.json',
+    'area_data_080.json',
+    'area_data_081.json',
+    'area_data_082.json',
+    'area_data_083.json',
+    'area_data_084.json',
+    'area_data_085.json',
+    'area_data_086.json'
 )
 
 area_data_narc = custom_target('area_data.narc',

@@ -5008,6 +5008,11 @@
     .short \item
     .endm
 
+    .macro ReturnToUnderground exitDir
+    .short SCRCMD_RETURNTOUNDERGROUND
+    .short \exitDir
+    .endm
+
     .macro BufferPartyMonSpeciesNameWithArticle templateArg, partySlot
     .short SCRCMD_BUFFERPARTYMONSPECIESNAMEWITHARTICLE
     .byte \templateArg

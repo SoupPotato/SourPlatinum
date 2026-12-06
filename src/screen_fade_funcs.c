@@ -1597,6 +1597,15 @@ static inline void inline_0201035C_sub(int param0, int param1, int param2, int p
 static inline void inline_0201035C(UnkStruct_02010588 *param0, int param1, int param2)
 {
     UnkStruct_02010FC0 *v0 = sub_02010604(param0, param2);
+
+    if (param0->screen == DS_SCREEN_SUB && param0->unk_04 == 1 && v0->unk_600 == 0 && IsSubScreenWindowSplitActive()) {
+        if (GX_IsHBlank()) {
+            ApplySubScreenWindowSplitToFadeLine(param1, v0->unk_00[0][param1], v0->unk_00[1][param1]);
+        }
+
+        return;
+    }
+
     inline_0201035C_sub(v0->unk_00[0][param1], 0, v0->unk_00[1][param1], 192, v0->unk_600, param0->screen);
 }
 
@@ -1999,7 +2008,14 @@ static BOOL sub_02010F64(ScreenFade *param0)
         v1 = sub_0201109C(v0);
 
         if (v1 == 1) {
-            sub_02010658(v0->unk_2C, v0->unk_30, param0->screen);
+            if (param0->screen == DS_SCREEN_SUB && IsSubScreenWindowSplitActive()) {
+                if (param0->direction == FADE_IN) {
+                    RequestApplySubScreenWindowSplit();
+                }
+            } else {
+                sub_02010658(v0->unk_2C, v0->unk_30, param0->screen);
+            }
+
             param0->state++;
         }
         break;

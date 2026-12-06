@@ -31,11 +31,37 @@ static BOOL SaveBlockFooter_Erase(const SaveData *saveData, int blockID, int sec
 static s32 SaveData_CardSave_Init(u32 address, void *data, u32 size);
 static BOOL SaveData_CardSave_Main(s32 lockID, BOOL lockFlag, BOOL *result);
 static void SaveData_CardSave_Error(s32 lockID, int errorID);
+static void SaveData_CardSave_Fatal(int errorID);
+static BOOL SaveData_CardSave_ReleaseIfHeld(void);
 static void SaveDataExtra_SaveKey(SaveData *saveData, int extraSaveID, u32 *returnKey, u32 *oldKey, u8 *keyFlag);
 static void SaveDataExtra_SetSaveKey(SaveData *saveData, int extraSaveID, u32 newKey, u32 oldKey, u8 keyFlag);
 
 static SaveData *sSaveDataPtr = NULL;
-static BOOL sSaveComplete;
+static volatile BOOL sSaveComplete;
+static volatile BOOL sSaveLockHeld;
+static s32 sSaveLockID;
+static CARDResult sSaveResult;
+
+typedef struct CardBackupCommand {
+    CARDResult result;
+    CARDBackupType type;
+    u32 id;
+    u32 src;
+    u32 dst;
+    u32 len;
+    u32 totalSize;
+    u32 sectorSize;
+    u32 subsectorSize;
+    u32 pageSize;
+    u32 addressWidth;
+    u32 programPageWait;
+    u32 writePageWait;
+    u32 writePageTimeout;
+} CardBackupCommand;
+
+extern struct {
+    CardBackupCommand *command;
+} cardi_common;
 
 #define SAVE_COMPARE_PAGE_SIZE 256
 #define SAVE_COMPARE_BUDGET    0x1000
@@ -937,7 +963,7 @@ static void SaveDataState_Cancel(SaveData *saveData, SaveDataState *state)
     }
 
     if (state->locked) {
-        CARD_UnlockBackup(state->lockID);
+        SaveData_CardSave_ReleaseIfHeld();
         OS_ReleaseLockID(state->lockID);
         state->locked = FALSE;
     }
@@ -1383,6 +1409,11 @@ BOOL SaveData_CardBackupType(void)
         result = CARD_BACKUP_TYPE_NOT_USE;
     }
 
+    if (result != CARD_BACKUP_TYPE_NOT_USE) {
+        cardi_common.command->writePageWait = 0;
+        DC_FlushRange(cardi_common.command, sizeof(CardBackupCommand));
+    }
+
     CARD_UnlockBackup(lockID);
     OS_ReleaseLockID(lockID);
 
@@ -1422,8 +1453,24 @@ BOOL SaveData_CardLoad(u32 address, void *data, u32 size)
     return result;
 }
 
+static BOOL SaveData_CardSave_ReleaseIfHeld(void)
+{
+    OSIntrMode intrMode = OS_DisableInterrupts();
+    BOOL held = sSaveLockHeld;
+
+    if (held) {
+        sSaveLockHeld = FALSE;
+        CARD_UnlockBackup((u16)sSaveLockID);
+    }
+
+    OS_RestoreInterrupts(intrMode);
+    return held;
+}
+
 static void CB_SaveComplete(void *unused)
 {
+    sSaveResult = CARD_GetResultCode();
+    SaveData_CardSave_ReleaseIfHeld();
     sSaveComplete = TRUE;
 }
 
@@ -1442,6 +1489,8 @@ static s32 SaveData_CardSave_Init(u32 address, void *data, u32 size)
     }
 
     sSaveComplete = FALSE;
+    sSaveLockID = lockID;
+    sSaveLockHeld = TRUE;
     CARD_WriteAndVerifyFlashAsync(address, data, size, CB_SaveComplete, NULL);
 
     return lockID;
@@ -1454,10 +1503,10 @@ static BOOL SaveData_CardSave_Main(s32 lockID, BOOL lockFlag, BOOL *result)
             return TRUE;
         }
 
-        CARD_UnlockBackup(lockID);
+        SaveData_CardSave_ReleaseIfHeld();
         OS_ReleaseLockID(lockID);
 
-        switch (CARD_GetResultCode()) {
+        switch (sSaveResult) {
         case CARD_RESULT_SUCCESS:
             *result = TRUE;
             break;
@@ -1465,10 +1514,10 @@ static BOOL SaveData_CardSave_Main(s32 lockID, BOOL lockFlag, BOOL *result)
             GF_ASSERT(FALSE);
         case CARD_RESULT_TIMEOUT:
             *result = FALSE;
-            SaveData_CardSave_Error(lockID, SAVE_ERROR_DISABLE_WRITE);
+            SaveData_CardSave_Fatal(SAVE_ERROR_DISABLE_WRITE);
         case CARD_RESULT_NO_RESPONSE:
             *result = FALSE;
-            SaveData_CardSave_Error(lockID, SAVE_ERROR_DISABLE_READ);
+            SaveData_CardSave_Fatal(SAVE_ERROR_DISABLE_READ);
             break;
         }
 
@@ -1476,6 +1525,12 @@ static BOOL SaveData_CardSave_Main(s32 lockID, BOOL lockFlag, BOOL *result)
     }
 
     return FALSE;
+}
+
+static void SaveData_CardSave_Fatal(int errorID)
+{
+    Heap_Free(sSaveDataPtr);
+    sub_0209AA74(HEAP_ID_SAVE, errorID);
 }
 
 static void SaveData_CardSave_Error(s32 lockID, int errorID)

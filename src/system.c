@@ -404,8 +404,10 @@ void ReadKeypadAndTouchpad(void)
     ApplyButtonModeToInput();
 
     if (gSystem.touchAutoSampling == FALSE) {
-        while (TP_RequestRawSampling(&tpRaw) != FALSE)
-            ;
+        if (TP_RequestRawSampling(&tpRaw) != FALSE) {
+            tpRaw.touch = 0;
+            tpRaw.validity = TP_VALIDITY_INVALID_XY;
+        }
     } else {
         TP_GetLatestRawPointInAuto(&tpRaw);
     }

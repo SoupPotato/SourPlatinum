@@ -24,6 +24,7 @@ typedef struct MapNamePopUp {
     void *tiles;
     MessageLoader *msgLoader;
     String *string;
+    u32 strWidth;
 } MapNamePopUp;
 
 MapNamePopUp *MapNamePopUp_Create(BgConfig *bgConfig);
