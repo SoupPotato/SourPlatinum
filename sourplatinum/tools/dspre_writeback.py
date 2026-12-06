@@ -816,15 +816,23 @@ class Sprites:
         a, b = Image.open(io.BytesIO(png_a)), Image.open(io.BytesIO(png_b))
         return a.size == b.size and a.mode == b.mode == 'P' and a.tobytes() == b.tobytes()
 
+    @staticmethod
+    def same_palette(text_a, text_b):
+        colours = lambda t: [tuple(int(c) >> 3 for c in l.split()) for l in t.strip().split('\n')[3:]]
+        try:
+            return colours(text_a) == colours(text_b)
+        except ValueError:
+            return text_a == text_b
+
     def write_palette(self, rel, old, new):
         ctx = self.ctx
         path = os.path.join(REPO, rel)
         text_new, text_old = self.palette_text(new), self.palette_text(old)
         raw = open(path, encoding='utf-8', newline='').read() if os.path.exists(path) else None
         here = raw.replace('\r\n', '\n') if raw is not None else None
-        if here == text_new:
+        if here is not None and self.same_palette(here, text_new):
             return
-        if here is not None and here != text_old:
+        if here is not None and not self.same_palette(here, text_old):
             report_conflicts(ctx, rel, ['the palette'])
             return
         if not ctx.dry_run:
@@ -894,7 +902,7 @@ class Sprites:
                     problems.append(f'{face}.png: {e}')
             for j, fname in ((4, 'normal.pal'), (5, 'shiny.pal')):
                 path = os.path.join(REPO, f'res/pokemon/{name}/{fname}')
-                if os.path.exists(path) and open(path, encoding='utf-8', newline='').read().replace('\r\n', '\n') != self.palette_text(self.ctx.old(self.DIR, s * 6 + j)):
+                if os.path.exists(path) and not self.same_palette(open(path, encoding='utf-8', newline='').read().replace('\r\n', '\n'), self.palette_text(self.ctx.old(self.DIR, s * 6 + j))):
                     problems.append(f'{fname} differs from the build')
             if problems:
                 bad += 1
