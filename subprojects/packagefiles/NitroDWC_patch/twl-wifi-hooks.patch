@@ -1,0 +1,38 @@
+diff --git a/libraries/base/src/dwc_connectinet.c b/libraries/base/src/dwc_connectinet.c
+index e6e55e0..2acfa79 100644
+--- a/libraries/base/src/dwc_connectinet.c
++++ b/libraries/base/src/dwc_connectinet.c
+@@ -10,6 +10,33 @@
+ #include <auth/dwc_auth.h>
+ #include <auth/dwc_netcheck.h>
+ 
++#define DWC_AC_Create DWCi_TwlAC_Create
++#define DWC_AC_Process DWCi_TwlAC_Process
++#define DWC_AC_GetStatus DWCi_TwlAC_GetStatus
++#define DWC_AC_GetApType DWCi_TwlAC_GetApType
++#define DWC_AC_GetApSpotInfo DWCi_TwlAC_GetApSpotInfo
++#define DWC_AC_Destroy DWCi_TwlAC_Destroy
++#define DWC_AC_SetSpecifyApEx DWCi_TwlAC_SetSpecifyApEx
++#define DWC_AC_CheckWiFiStation DWCi_TwlAC_CheckWiFiStation
++#define DWC_AC_StartupGetWDSInfo DWCi_TwlAC_StartupGetWDSInfo
++#define DWC_AC_ProcessGetWDSInfo DWCi_TwlAC_ProcessGetWDSInfo
++#define DWC_AC_CleanupGetWDSInfo DWCi_TwlAC_CleanupGetWDSInfo
++
++BOOL DWC_AC_Create(DWCACConfig * config);
++int DWC_AC_Process(void);
++int DWC_AC_GetStatus(void);
++u8 DWC_AC_GetApType(void);
++BOOL DWC_AC_GetApSpotInfo(u8 * apSpotInfo);
++BOOL DWC_AC_Destroy(void);
++void DWC_AC_SetSpecifyApEx(const void * ssid, const void * wep, int wepMode, const char * apSpotInfo, int overrideType);
++BOOL DWC_AC_CheckWiFiStation(const void * ssid, u16 len);
++BOOL DWC_AC_StartupGetWDSInfo(DWCWDSData * nspotInfo);
++DWCWDSState DWC_AC_ProcessGetWDSInfo(void);
++void DWC_AC_CleanupGetWDSInfo(void);
++
++#define DWC_Auth_SetCustomNas DWCi_Twl_SetCustomNas
++void DWC_Auth_SetCustomNas(const char * nasaddr);
++
+ #define DWC_CONNECTINET_DMA_DEFAULT      3
+ #define DWC_CONNECTINET_POWERMODE_SAVE   0
+ #define DWC_CONNECTINET_POWERMODE_ACTIVE 1

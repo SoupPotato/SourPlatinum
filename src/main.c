@@ -67,6 +67,11 @@ extern const ApplicationManagerTemplate gOpeningCutsceneAppTemplate;
 void NitroMain(void)
 {
     InitSystem();
+
+#if SP_DEBUG_TWL_WIFI_TEST && SP_DEBUG_TWL_WIFI_TEST != 4
+    TwlWifiTest_Run();
+#endif
+
     InitVRAM();
     InitKeypadAndTouchpad();
 

@@ -4,6 +4,8 @@ revision = ba548986500a6628ec37c0603bdb94245ff12a63
 depth = 1
 directory = NitroDWC-2.2.30008
 
+diff_files = NitroDWC_patch/twl-wifi-hooks.patch
+
 [provide]
 dependency_names = NitroDWC
 

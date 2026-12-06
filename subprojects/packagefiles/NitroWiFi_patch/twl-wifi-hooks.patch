@@ -1,0 +1,208 @@
+diff --git a/include/nitroWiFi/socl.h b/include/nitroWiFi/socl.h
+index 508f8c6..56f0bc7 100644
+--- a/include/nitroWiFi/socl.h
++++ b/include/nitroWiFi/socl.h
+@@ -462,6 +462,7 @@ int SOCL_CloseAll(void);
+ int SOCL_CalmDown(void);
+ int SOCL_GetRemote(int s, u16 * port, SOCLInAddr * ip);
+ SOCLInAddr SOCL_Resolve(const char * hostname);
++extern const char * (*SOCLi_ResolveHook)(const char * hostname, char * buf, int size);
+ SOCLInAddr SOCL_InetAtoH(const char * hostname);
+ int SOCL_GetResolver(SOCLInAddr * dns1, SOCLInAddr * dns2);
+ int SOCL_SetResolver(const SOCLInAddr dns1, const SOCLInAddr dns2);
+diff --git a/include/nitroWiFi/wcm.h b/include/nitroWiFi/wcm.h
+index 08f0c69..e185a50 100644
+--- a/include/nitroWiFi/wcm.h
++++ b/include/nitroWiFi/wcm.h
+@@ -193,6 +193,17 @@ BOOL WCM_IsShortPreambleNetwork(WMBssDesc * bssDesc);
+ BOOL WCM_IsLongPreambleNetwork(WMBssDesc * bssDesc);
+ BOOL WCM_IsEssidHidden(WMBssDesc * bssDesc);
+ 
++typedef struct WCMiTwlHooks {
++    s32 (*getPhase)(void);
++    WMLinkLevel (*getLinkLevel)(void);
++    u8 * (*getApMacAddress)(void);
++    u8 * (*getApEssid)(u16 * length);
++    void (*setRecvCallback)(void * callback);
++    s32 (*sendData)(const u8 * dstAddr, const u8 * header, s32 headerLen, const u8 * body, s32 bodyLen);
++} WCMiTwlHooks;
++
++extern const WCMiTwlHooks * WCMi_TwlHooks;
++
+ #ifdef __cplusplus
+ }
+ #endif
+diff --git a/libraries/soc/src/socl_resolve.c b/libraries/soc/src/socl_resolve.c
+index 89cdd70..d962fd5 100644
+--- a/libraries/soc/src/socl_resolve.c
++++ b/libraries/soc/src/socl_resolve.c
+@@ -5,16 +5,23 @@
+ #define CPS_RCVBUF_ALIGNED  ((CPS_RCVBUF + 3) & ~3)
+ #define CPS_SNDBUF_ALIGNED  ((CPS_SNDBUF + 3) & ~3)
+ 
++const char * (*SOCLi_ResolveHook)(const char * hostname, char * buf, int size) = NULL;
++
+ SOCLInAddr SOCL_Resolve (const char * hostname)
+ {
+     u8 * buffers;
+     CPSSoc soc;
+     SOCLInAddr hostip;
++    char name[128];
+ 
+     if (!hostname) {
+         return 0;
+     }
+ 
++    if (SOCLi_ResolveHook != NULL) {
++        hostname = SOCLi_ResolveHook(hostname, name, sizeof(name));
++    }
++
+     buffers = SOCLi_Alloc(CPS_RCVBUF_ALIGNED + CPS_SNDBUF_ALIGNED);
+ 
+     if (buffers == NULL) {
+diff --git a/libraries/wcm/src/cpsif.c b/libraries/wcm/src/cpsif.c
+index a24311a..f388b16 100644
+--- a/libraries/wcm/src/cpsif.c
++++ b/libraries/wcm/src/cpsif.c
+@@ -23,6 +23,8 @@ typedef struct WCMCpsifWork {
+ 
+ static WCMCpsifWork wcmCpsifw;
+ 
++const WCMiTwlHooks * WCMi_TwlHooks = NULL;
++
+ static void WcmCpsifWmCallback(void * arg);
+ static void WcmCpsifKACallback(void * arg);
+ static BOOL WcmCpsifTryLockMutexInIRQ(OSMutex * mutex);
+@@ -70,8 +72,15 @@ void WCMi_CpsifSendNullPacket (void)
+ u8 * WCM_GetApMacAddress (void)
+ {
+     u8 * mac = NULL;
+-    WCMWork * w = WCMi_GetSystemWork();
+-    OSIntrMode e = OS_DisableInterrupts();
++    WCMWork * w;
++    OSIntrMode e;
++
++    if (WCMi_TwlHooks != NULL) {
++        return WCMi_TwlHooks->getApMacAddress();
++    }
++
++    w = WCMi_GetSystemWork();
++    e = OS_DisableInterrupts();
+ 
+     if (w != NULL) {
+         if ((w->phase == WCM_PHASE_DCF) && (w->resetting == WCM_RESETTING_OFF)) {
+@@ -87,8 +96,15 @@ u8 * WCM_GetApEssid (u16 * length)
+ {
+     u8 * essid = NULL;
+     u16 len = 0;
+-    WCMWork * w = WCMi_GetSystemWork();
+-    OSIntrMode e = OS_DisableInterrupts();
++    WCMWork * w;
++    OSIntrMode e;
++
++    if (WCMi_TwlHooks != NULL) {
++        return WCMi_TwlHooks->getApEssid(length);
++    }
++
++    w = WCMi_GetSystemWork();
++    e = OS_DisableInterrupts();
+ 
+     if (w != NULL) {
+         if ((w->phase == WCM_PHASE_DCF) && (w->resetting == WCM_RESETTING_OFF)) {
+@@ -108,7 +124,13 @@ u8 * WCM_GetApEssid (u16 * length)
+ 
+ void WCM_SetRecvDCFCallback (WCMRecvInd callback)
+ {
+-    OSIntrMode e = OS_DisableInterrupts();
++    OSIntrMode e;
++
++    if (WCMi_TwlHooks != NULL) {
++        WCMi_TwlHooks->setRecvCallback((void *)callback);
++    }
++
++    e = OS_DisableInterrupts();
+     wcmCpsifw.recvCallback = callback;
+ 
+     (void)OS_RestoreInterrupts(e);
+@@ -116,8 +138,15 @@ void WCM_SetRecvDCFCallback (WCMRecvInd callback)
+ 
+ s32 WCM_SendDCFData (const u8 * dstAddr, const u8 * buf, s32 len)
+ {
+-    OSIntrMode e = OS_DisableInterrupts();
+-    volatile WCMWork * w = WCMi_GetSystemWork();
++    OSIntrMode e;
++    volatile WCMWork * w;
++
++    if (WCMi_TwlHooks != NULL) {
++        return WCMi_TwlHooks->sendData(dstAddr, buf, len, NULL, 0);
++    }
++
++    e = OS_DisableInterrupts();
++    w = WCMi_GetSystemWork();
+ 
+     if (w == NULL) {
+         WCMi_Warning(cpsifWarningText_NotInit);
+@@ -213,8 +242,15 @@ s32 WCM_SendDCFData (const u8 * dstAddr, const u8 * buf, s32 len)
+ 
+ s32 WCM_SendDCFDataEx (const u8 * dstAddr, const u8 * header, s32 headerLen, const u8 * body, s32 bodyLen)
+ {
+-    OSIntrMode e = OS_DisableInterrupts();
+-    volatile WCMWork * w = WCMi_GetSystemWork();
++    OSIntrMode e;
++    volatile WCMWork * w;
++
++    if (WCMi_TwlHooks != NULL) {
++        return WCMi_TwlHooks->sendData(dstAddr, header, headerLen, body, bodyLen);
++    }
++
++    e = OS_DisableInterrupts();
++    w = WCMi_GetSystemWork();
+ 
+     if (w == NULL) {
+         WCMi_Warning(cpsifWarningText_NotInit);
+diff --git a/libraries/wcm/src/system.c b/libraries/wcm/src/system.c
+index a6f0c73..5939c08 100644
+--- a/libraries/wcm/src/system.c
++++ b/libraries/wcm/src/system.c
+@@ -816,9 +816,16 @@ s32 WCM_TerminateAsync(void)
+ 
+ s32 WCM_GetPhase(void)
+ {
+-    OSIntrMode  e = OS_DisableInterrupts();
++    OSIntrMode  e;
+     s32         phase = WCM_PHASE_NULL;
+ 
++    if (WCMi_TwlHooks != NULL)
++    {
++        return WCMi_TwlHooks->getPhase();
++    }
++
++    e = OS_DisableInterrupts();
++
+     
+     if (wcmw != NULL)
+     {
+diff --git a/libraries/wcm/src/util.c b/libraries/wcm/src/util.c
+index 6f62f72..ba29e3d 100644
+--- a/libraries/wcm/src/util.c
++++ b/libraries/wcm/src/util.c
+@@ -33,10 +33,17 @@ BOOL WCM_CompareBssID (u8 * a, u8 * b)
+ 
+ WMLinkLevel WCM_GetLinkLevel (void)
+ {
+-    OSIntrMode e = OS_DisableInterrupts();
+-    WCMWork * w = WCMi_GetSystemWork();
++    OSIntrMode e;
++    WCMWork * w;
+     WMLinkLevel ret = WM_LINK_LEVEL_0;
+ 
++    if (WCMi_TwlHooks != NULL) {
++        return WCMi_TwlHooks->getLinkLevel();
++    }
++
++    e = OS_DisableInterrupts();
++    w = WCMi_GetSystemWork();
++
+     if (w != NULL) {
+         if (w->phase == WCM_PHASE_DCF) {
+             ret = WcmGetLinkLevel();
