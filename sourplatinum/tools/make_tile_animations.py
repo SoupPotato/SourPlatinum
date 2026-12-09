@@ -18,6 +18,7 @@ WORK = os.path.join(ROOT, 'build', 'tile_animations')
 
 ORIGINALS = {
     'sea': '006',
+    'hamabe': '006',
     'lakep.1': '008',
     'searock': '006',
     'numa_b': '012',

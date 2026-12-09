@@ -552,6 +552,20 @@ events_files = files(
     'events_grand_underground_icy_cave_bottom_left.json',
     'events_grand_underground_icy_cave_bottom_right.json',
     'events_grand_underground_icy_cave_top_right.json',
+    'events_grand_underground_dazzling_cave_bottom_right.json',
+    'events_grand_underground_dazzling_cave_middle.json',
+    'events_grand_underground_dazzling_cave_top_left.json',
+    'events_grand_underground_dazzling_cave_top_right.json',
+    'events_grand_underground_spacious_cave_bottom_left.json',
+    'events_grand_underground_spacious_cave_bottom_middle.json',
+    'events_grand_underground_spacious_cave_bottom_right.json',
+    'events_grand_underground_spacious_cave_far_top_left.json',
+    'events_grand_underground_spacious_cave_middle.json',
+    'events_grand_underground_spacious_cave_middle_left.json',
+    'events_grand_underground_spacious_cave_middle_right.json',
+    'events_grand_underground_spacious_cave_top_left.json',
+    'events_grand_underground_spacious_cave_top_middle.json',
+    'events_grand_underground_spacious_cave_top_right.json',
 )
 
 events_headers = []

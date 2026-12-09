@@ -15,10 +15,15 @@ sys.path.insert(0, HERE)
 import underground_block_builder as B
 from extract_cave_kit import find_apicula
 
-FAMILIES = {'lgreen': 'lgreenp', 'nsand': 'nsandp', 'puddle': 'puddlep', 'beach': 'beachp', 'blueglay': 'blueglayp', 'lake': 'lakep'}
+FAMILIES = {'lgreen': 'lgreenp', 'nsand': 'nsandp', 'puddle': 'puddlep', 'beach': 'beachp', 'blueglay': 'blueglayp', 'lake': 'lakep', 'shore': 'hamabe'}
+MATERIAL = {'shore': 'beach'}
+OWN_CANONICAL = ('shore',)
+OVERLAYS = {'beachp': 'beachp_ov', 'nsandp': 'nsandp_ov'}
+GRASS_RIM = ('nsandp', 'ngrass', 'ngrass_rim')
 TEXTURE_SETS = ['map_texture_set_006', 'map_texture_set_000', 'map_texture_set_014']
 OUT = os.path.join(B.ASSETS, 'ground_edges.json')
 TEX_OUT = os.path.join(B.ASSETS, 'hideaway_textures', 'floors')
+DECALS = os.path.join(B.ASSETS, 'hideaway_textures', 'decals')
 NEIGHBOURS = [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)]
 MAX_MAP = 300
 
@@ -91,7 +96,8 @@ def learn_map(tris, table):
         fam = next((f for f, e in FAMILIES.items() if e == m), None)
         if fam is None:
             continue
-        mask = ''.join('1' if grid.get((c + dx, r + dy), ('',))[0] == fam else '0' for dx, dy in NEIGHBOURS)
+        want = MATERIAL.get(fam, fam)
+        mask = ''.join('1' if grid.get((c + dx, r + dy), ('',))[0] == want else '0' for dx, dy in NEIGHBOURS)
         if mask == '00000000':
             continue
         x0, x1, y0, y1 = tile_rect(c, r)
@@ -105,7 +111,42 @@ def learn_map(tris, table):
     return found
 
 
+def grassy(px):
+    return px[3] and px[1] > px[0] + 8
+
+
+def make_overlays():
+    import make_tile_animations as TA
+    for sheet, name in OVERLAYS.items():
+        rows = B.read_png(os.path.join(TEX_OUT, sheet + '.png'))[2]
+        rows = [[(0, 0, 0, 0) if grassy(px) else tuple(px) for px in row] for row in rows]
+        open(os.path.join(DECALS, name + '.png'), 'wb').write(TA.png_rgba(len(rows[0]), len(rows), rows))
+    sheet, fill, name = GRASS_RIM
+    if os.path.exists(os.path.join(DECALS, name + '.png')) and '--force' not in sys.argv:
+        print('wrote %s; kept the existing %s (pass --force to remake it)' % (', '.join(OVERLAYS.values()), name))
+        return
+    rows = B.read_png(os.path.join(TEX_OUT, sheet + '.png'))[2]
+    grass = B.read_png(os.path.join(TEX_OUT, fill + '.png'))[2]
+    plain = collections.Counter(tuple(px) for row in rows for px in row if grassy(px)).most_common(1)[0][0]
+    out = []
+    for y, row in enumerate(rows):
+        line = []
+        for x, px in enumerate(row):
+            if not grassy(px):
+                line.append((0, 0, 0, 0))
+            elif tuple(px) == plain:
+                line.append(tuple(grass[y % len(grass)][x % len(grass[0])]))
+            else:
+                line.append(tuple(px))
+        out.append(line)
+    open(os.path.join(DECALS, name + '.png'), 'wb').write(TA.png_rgba(len(out[0]), len(out), out))
+    print('wrote %s' % ', '.join(list(OVERLAYS.values()) + [name]))
+
+
 def main():
+    if '--overlays' in sys.argv:
+        make_overlays()
+        return 0
     apicula = find_apicula()
     if not apicula:
         print('apicula not found; set APICULA to its path')
@@ -146,20 +187,32 @@ def main():
     shared = collections.defaultdict(lambda: collections.defaultdict(collections.Counter))
     for fam, masks in table.items():
         entry = {}
+        own = collections.defaultdict(lambda: collections.defaultdict(collections.Counter))
         for mask, parities in masks.items():
             entry[mask] = {'%d%d' % p: [list(c) for c in counts.most_common(1)[0][0]] for p, counts in parities.items()}
             for p, counts in parities.items():
                 for corners, n in counts.items():
-                    shared[canonical(mask)]['%d%d' % p][corners] += n
+                    own[canonical(mask)]['%d%d' % p][corners] += n
+                    if fam not in OWN_CANONICAL:
+                        shared[canonical(mask)]['%d%d' % p][corners] += n
         out['families'][fam] = {'edge': FAMILIES[fam], 'masks': entry}
+        if fam in OWN_CANONICAL:
+            out['families'][fam]['canonical'] = {m: {p: [list(c) for c in counts.most_common(1)[0][0]] for p, counts in parities.items()}
+                                                 for m, parities in own.items()}
+        if fam in MATERIAL:
+            out['families'][fam]['material'] = MATERIAL[fam]
+        if FAMILIES[fam] in OVERLAYS:
+            out['families'][fam]['overlay_edge'] = OVERLAYS[FAMILIES[fam]]
         print('%s: %d neighbour patterns' % (fam, len(entry)))
     out['canonical'] = {mask: {p: [list(c) for c in counts.most_common(1)[0][0]] for p, counts in parities.items()}
                         for mask, parities in shared.items()}
+    out['grass_rim'] = {'edge': GRASS_RIM[2], 'material': GRASS_RIM[1], 'masks_from': 'nsand'}
     print('%d canonical patterns shared by all families' % len(out['canonical']))
     json.dump(out, open(OUT, 'w'), separators=(',', ':'))
     for name, raw in textures.items():
         open(os.path.join(TEX_OUT, name + '.png'), 'wb').write(raw)
     print('wrote %s and %d textures' % (OUT, len(textures)))
+    make_overlays()
     return 0
 
 

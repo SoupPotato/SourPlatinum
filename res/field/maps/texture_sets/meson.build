@@ -89,7 +89,21 @@ map_texture_set_files = map_texture_set_gen.process(files(
     'map_texture_set_082.nsbtx',
     'map_texture_set_083.nsbtx',
     'map_texture_set_084.nsbtx',
-    'map_texture_set_085.nsbtx'
+    'map_texture_set_085.nsbtx',
+    'map_texture_set_086.nsbtx',
+    'map_texture_set_087.nsbtx',
+    'map_texture_set_088.nsbtx',
+    'map_texture_set_089.nsbtx',
+    'map_texture_set_090.nsbtx',
+    'map_texture_set_091.nsbtx',
+    'map_texture_set_092.nsbtx',
+    'map_texture_set_093.nsbtx',
+    'map_texture_set_094.nsbtx',
+    'map_texture_set_095.nsbtx',
+    'map_texture_set_096.nsbtx',
+    'map_texture_set_097.nsbtx',
+    'map_texture_set_098.nsbtx',
+    'map_texture_set_099.nsbtx'
 ))
 
 map_texture_set_narc = custom_target('map_tex_set.narc',

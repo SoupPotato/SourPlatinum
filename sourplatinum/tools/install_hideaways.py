@@ -134,6 +134,7 @@ def main():
                                                 'weather': data.get('weather') or 'OVERWORLD_WEATHER_CLEAR',
                                                 'battle_terrain': data.get('battle_terrain') or DEFAULT_TERRAIN.get(data['biome'], 'TERRAIN_CAVE'),
                                                 'water_battle_bg': data.get('water_battle_bg') or 'BACKGROUND_WATER',
+                                                'battle_time': data.get('battle_time') or '',
                                                 'encounters': data.get('encounters') or {}}
     new_state['map_files'] = map_files
     map_ids = list(range(first_map, next_map))
@@ -174,7 +175,8 @@ def main():
     for name, h in new_state['hideaways'].items():
         if h['header']:
             apply_header(h)
-            terrains.append((h['header'], h['battle_terrain'], h.get('water_battle_bg') or 'BACKGROUND_WATER'))
+            terrains.append((h['header'], h['battle_terrain'], h.get('water_battle_bg') or 'BACKGROUND_WATER',
+                             BATTLE_TIMES.get(h.get('battle_time') or '', 'BATTLE_BG_TIME_CLOCK')))
             encounters.append((name, h['header'], h['encounters']))
     write_terrains(terrains)
     write_encounters(encounters)
@@ -195,8 +197,11 @@ def main():
     return 0
 
 
+BATTLE_TIMES = {'day': 'BATTLE_BG_TIME_DAY', 'evening': 'BATTLE_BG_TIME_EVENING', 'night': 'BATTLE_BG_TIME_NIGHT'}
+
+
 def write_terrains(terrains):
-    rows = ''.join('    { %s, %s, %s },\n' % t for t in terrains) or '    { MAP_HEADER_INVALID, TERRAIN_MAX, BACKGROUND_WATER },\n'
+    rows = ''.join('    { %s, %s, %s, %s },\n' % t for t in terrains) or '    { MAP_HEADER_INVALID, TERRAIN_MAX, BACKGROUND_WATER, BATTLE_BG_TIME_CLOCK },\n'
     text = ('#ifndef POKEPLATINUM_DATA_UNDERGROUND_HIDEAWAY_TERRAIN_H\n#define POKEPLATINUM_DATA_UNDERGROUND_HIDEAWAY_TERRAIN_H\n\n'
             'static const HideawayTerrain sHideawayTerrains[] = {\n' + rows + '};\n\n#endif\n')
     write_text(TERRAIN_H, text, False)

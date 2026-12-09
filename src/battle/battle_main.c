@@ -1076,6 +1076,7 @@ static void BattleSys_New(BattleSystem *battleSys, FieldBattleDTO *dto)
     battleSys->background = dto->background;
     battleSys->mapHeader = dto->mapLabelTextID;
     battleSys->time = dto->timeOfDay;
+    battleSys->backgroundTime = dto->backgroundTime;
     battleSys->dayTerrainPalette = MapHeader_IsUndergroundHideaway(dto->mapHeaderID);
     battleSys->rulesetMask = dto->rulesetMask;
     battleSys->visitedContestHall = dto->visitedContestHall;

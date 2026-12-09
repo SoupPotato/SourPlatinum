@@ -3,13 +3,675 @@
  "tex_base": 74,
  "matrix_base": 289,
  "hideaways": {
-  "Grassland_Cave_bottomleft": {
-   "biome": "grassland",
+  "Dazzling_Cave_bottomright": {
+   "biome": "dazzling",
    "matrix": "map_matrix_289",
    "area_data": "area_data_075",
    "maps": [
     [
      "MAP_756"
+    ]
+   ],
+   "exits": [
+    {
+     "tile": [
+      16,
+      4
+     ],
+     "facing": "N",
+     "arrive": [
+      16,
+      5
+     ],
+     "step_back": "South",
+     "level": 0
+    }
+   ],
+   "header": "MAP_HEADER_GRAND_UNDERGROUND_DAZZLING_CAVE_BOTTOM_RIGHT",
+   "battle_bg": "BACKGROUND_LUCIAN",
+   "weather": "OVERWORLD_WEATHER_CLEAR",
+   "battle_terrain": "TERRAIN_CAVE",
+   "water_battle_bg": "BACKGROUND_LUCIAN",
+   "battle_time": "",
+   "encounters": {
+    "land_rate": 20,
+    "water_rate": 20,
+    "land": [
+     {
+      "species": "SPECIES_GASTLY",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_MISDREAVUS",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_GASTLY",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_MISDREAVUS",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_GASTLY",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_MISDREAVUS",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_GASTLY",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_MISDREAVUS",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_GASTLY",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_MISDREAVUS",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_GASTLY",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_MISDREAVUS",
+      "min": 10,
+      "max": 10
+     }
+    ],
+    "water": [
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     }
+    ]
+   }
+  },
+  "Dazzling_Cave_middle": {
+   "biome": "dazzling",
+   "matrix": "map_matrix_290",
+   "area_data": "area_data_076",
+   "maps": [
+    [
+     "MAP_757"
+    ]
+   ],
+   "exits": [
+    {
+     "tile": [
+      16,
+      4
+     ],
+     "facing": "N",
+     "arrive": [
+      16,
+      5
+     ],
+     "step_back": "South",
+     "level": 0
+    },
+    {
+     "tile": [
+      3,
+      16
+     ],
+     "facing": "W",
+     "arrive": [
+      4,
+      16
+     ],
+     "step_back": "East",
+     "level": 0
+    }
+   ],
+   "header": "MAP_HEADER_GRAND_UNDERGROUND_DAZZLING_CAVE_MIDDLE",
+   "battle_bg": "BACKGROUND_LUCIAN",
+   "weather": "OVERWORLD_WEATHER_CLEAR",
+   "battle_terrain": "TERRAIN_CAVE",
+   "water_battle_bg": "BACKGROUND_LUCIAN",
+   "battle_time": "",
+   "encounters": {
+    "land_rate": 20,
+    "water_rate": 20,
+    "land": [
+     {
+      "species": "SPECIES_LUNATONE",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SOLROCK",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_LUNATONE",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SOLROCK",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_LUNATONE",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SOLROCK",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_LUNATONE",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SOLROCK",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_LUNATONE",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SOLROCK",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_LUNATONE",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SOLROCK",
+      "min": 10,
+      "max": 10
+     }
+    ],
+    "water": [
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     }
+    ]
+   }
+  },
+  "Dazzling_Cave_topleft": {
+   "biome": "dazzling",
+   "matrix": "map_matrix_291",
+   "area_data": "area_data_077",
+   "maps": [
+    [
+     "MAP_758"
+    ]
+   ],
+   "exits": [
+    {
+     "tile": [
+      16,
+      4
+     ],
+     "facing": "N",
+     "arrive": [
+      16,
+      5
+     ],
+     "step_back": "South",
+     "level": 0
+    }
+   ],
+   "header": "MAP_HEADER_GRAND_UNDERGROUND_DAZZLING_CAVE_TOP_LEFT",
+   "battle_bg": "BACKGROUND_LUCIAN",
+   "weather": "OVERWORLD_WEATHER_CLEAR",
+   "battle_terrain": "TERRAIN_CAVE",
+   "water_battle_bg": "BACKGROUND_LUCIAN",
+   "battle_time": "",
+   "encounters": {
+    "land_rate": 20,
+    "water_rate": 20,
+    "land": [
+     {
+      "species": "SPECIES_DUSKULL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_PORYGON",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_DUSKULL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_PORYGON",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_DUSKULL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_PORYGON",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_DUSKULL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_PORYGON",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_DUSKULL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_PORYGON",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_DUSKULL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_PORYGON",
+      "min": 10,
+      "max": 10
+     }
+    ],
+    "water": [
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     }
+    ]
+   }
+  },
+  "Dazzling_Cave_topright": {
+   "biome": "dazzling",
+   "matrix": "map_matrix_292",
+   "area_data": "area_data_078",
+   "maps": [
+    [
+     "MAP_759"
+    ]
+   ],
+   "exits": [
+    {
+     "tile": [
+      3,
+      16
+     ],
+     "facing": "W",
+     "arrive": [
+      4,
+      16
+     ],
+     "step_back": "East",
+     "level": 0
+    },
+    {
+     "tile": [
+      28,
+      16
+     ],
+     "facing": "E",
+     "arrive": [
+      27,
+      16
+     ],
+     "step_back": "West",
+     "level": 0
+    }
+   ],
+   "header": "MAP_HEADER_GRAND_UNDERGROUND_DAZZLING_CAVE_TOP_RIGHT",
+   "battle_bg": "BACKGROUND_LUCIAN",
+   "weather": "OVERWORLD_WEATHER_CLEAR",
+   "battle_terrain": "TERRAIN_CAVE",
+   "water_battle_bg": "BACKGROUND_LUCIAN",
+   "battle_time": "",
+   "encounters": {
+    "land_rate": 20,
+    "water_rate": 20,
+    "land": [
+     {
+      "species": "SPECIES_MAWILE",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SABLEYE",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_MAWILE",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SABLEYE",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_MAWILE",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SABLEYE",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_MAWILE",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SABLEYE",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_MAWILE",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SABLEYE",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_MAWILE",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SABLEYE",
+      "min": 10,
+      "max": 10
+     }
+    ],
+    "water": [
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     }
+    ]
+   }
+  },
+  "Grassland_Cave_bottomleft": {
+   "biome": "grassland",
+   "matrix": "map_matrix_293",
+   "area_data": "area_data_079",
+   "maps": [
+    [
+     "MAP_760"
     ]
    ],
    "exits": [
@@ -45,6 +707,7 @@
    "weather": "OVERWORLD_WEATHER_CLEAR",
    "battle_terrain": "TERRAIN_PLAIN",
    "water_battle_bg": "BACKGROUND_WATER",
+   "battle_time": "",
    "encounters": {
     "land_rate": 20,
     "water_rate": 0,
@@ -176,11 +839,11 @@
   },
   "Grassland_Cave_bottomright": {
    "biome": "grassland",
-   "matrix": "map_matrix_290",
-   "area_data": "area_data_076",
+   "matrix": "map_matrix_294",
+   "area_data": "area_data_080",
    "maps": [
     [
-     "MAP_757"
+     "MAP_761"
     ]
    ],
    "exits": [
@@ -203,6 +866,7 @@
    "weather": "OVERWORLD_WEATHER_CLEAR",
    "battle_terrain": "TERRAIN_PLAIN",
    "water_battle_bg": "BACKGROUND_WATER",
+   "battle_time": "",
    "encounters": {
     "land_rate": 20,
     "water_rate": 0,
@@ -334,11 +998,11 @@
   },
   "Grassland_Cave_middleleft": {
    "biome": "grassland",
-   "matrix": "map_matrix_291",
-   "area_data": "area_data_077",
+   "matrix": "map_matrix_295",
+   "area_data": "area_data_081",
    "maps": [
     [
-     "MAP_758"
+     "MAP_762"
     ]
    ],
    "exits": [
@@ -374,6 +1038,7 @@
    "weather": "OVERWORLD_WEATHER_CLEAR",
    "battle_terrain": "TERRAIN_PLAIN",
    "water_battle_bg": "BACKGROUND_WATER",
+   "battle_time": "",
    "encounters": {
     "land_rate": 20,
     "water_rate": 0,
@@ -505,11 +1170,11 @@
   },
   "Grassland_Cave_topleft": {
    "biome": "grassland",
-   "matrix": "map_matrix_292",
-   "area_data": "area_data_078",
+   "matrix": "map_matrix_296",
+   "area_data": "area_data_082",
    "maps": [
     [
-     "MAP_759"
+     "MAP_763"
     ]
    ],
    "exits": [
@@ -545,6 +1210,7 @@
    "weather": "OVERWORLD_WEATHER_CLEAR",
    "battle_terrain": "TERRAIN_PLAIN",
    "water_battle_bg": "BACKGROUND_WATER",
+   "battle_time": "",
    "encounters": {
     "land_rate": 20,
     "water_rate": 0,
@@ -676,11 +1342,11 @@
   },
   "Grassland_Cave_topright": {
    "biome": "grassland",
-   "matrix": "map_matrix_293",
-   "area_data": "area_data_079",
+   "matrix": "map_matrix_297",
+   "area_data": "area_data_083",
    "maps": [
     [
-     "MAP_760"
+     "MAP_764"
     ]
    ],
    "exits": [
@@ -716,6 +1382,7 @@
    "weather": "OVERWORLD_WEATHER_CLEAR",
    "battle_terrain": "TERRAIN_PLAIN",
    "water_battle_bg": "BACKGROUND_WATER",
+   "battle_time": "",
    "encounters": {
     "land_rate": 20,
     "water_rate": 0,
@@ -847,11 +1514,11 @@
   },
   "Icy_Cave_bottomleft": {
    "biome": "icy",
-   "matrix": "map_matrix_294",
-   "area_data": "area_data_080",
+   "matrix": "map_matrix_298",
+   "area_data": "area_data_084",
    "maps": [
     [
-     "MAP_761"
+     "MAP_765"
     ]
    ],
    "exits": [
@@ -887,6 +1554,7 @@
    "weather": "OVERWORLD_WEATHER_COLD_MIST",
    "battle_terrain": "TERRAIN_ICE",
    "water_battle_bg": "BACKGROUND_ICY_CAVE",
+   "battle_time": "",
    "encounters": {
     "land_rate": 20,
     "water_rate": 20,
@@ -1018,11 +1686,11 @@
   },
   "Icy_Cave_bottomright": {
    "biome": "icy",
-   "matrix": "map_matrix_295",
-   "area_data": "area_data_081",
+   "matrix": "map_matrix_299",
+   "area_data": "area_data_085",
    "maps": [
     [
-     "MAP_762"
+     "MAP_766"
     ]
    ],
    "exits": [
@@ -1058,6 +1726,7 @@
    "weather": "OVERWORLD_WEATHER_COLD_MIST",
    "battle_terrain": "TERRAIN_ICE",
    "water_battle_bg": "BACKGROUND_ICY_CAVE",
+   "battle_time": "",
    "encounters": {
     "land_rate": 20,
     "water_rate": 20,
@@ -1189,11 +1858,11 @@
   },
   "Icy_Cave_topleft": {
    "biome": "icy",
-   "matrix": "map_matrix_296",
-   "area_data": "area_data_082",
+   "matrix": "map_matrix_300",
+   "area_data": "area_data_086",
    "maps": [
     [
-     "MAP_763"
+     "MAP_767"
     ]
    ],
    "exits": [
@@ -1229,6 +1898,7 @@
    "weather": "OVERWORLD_WEATHER_COLD_MIST",
    "battle_terrain": "TERRAIN_ICE",
    "water_battle_bg": "BACKGROUND_ICY_CAVE",
+   "battle_time": "",
    "encounters": {
     "land_rate": 20,
     "water_rate": 20,
@@ -1360,11 +2030,11 @@
   },
   "Icy_Cave_topright": {
    "biome": "icy",
-   "matrix": "map_matrix_297",
-   "area_data": "area_data_083",
+   "matrix": "map_matrix_301",
+   "area_data": "area_data_087",
    "maps": [
     [
-     "MAP_764"
+     "MAP_768"
     ]
    ],
    "exits": [
@@ -1400,6 +2070,7 @@
    "weather": "OVERWORLD_WEATHER_COLD_MIST",
    "battle_terrain": "TERRAIN_ICE",
    "water_battle_bg": "BACKGROUND_ICY_CAVE",
+   "battle_time": "",
    "encounters": {
     "land_rate": 20,
     "water_rate": 20,
@@ -1529,13 +2200,1707 @@
     ]
    }
   },
-  "Volcanic_Cave_bottomright": {
-   "biome": "volcanic",
-   "matrix": "map_matrix_298",
-   "area_data": "area_data_084",
+  "Spacious_Cave_bottomleft": {
+   "biome": "spacious",
+   "matrix": "map_matrix_302",
+   "area_data": "area_data_088",
    "maps": [
     [
-     "MAP_765"
+     "MAP_769"
+    ]
+   ],
+   "exits": [
+    {
+     "tile": [
+      28,
+      16
+     ],
+     "facing": "E",
+     "arrive": [
+      27,
+      16
+     ],
+     "step_back": "West",
+     "level": 0
+    },
+    {
+     "tile": [
+      16,
+      27
+     ],
+     "facing": "S",
+     "arrive": [
+      16,
+      26
+     ],
+     "step_back": "North",
+     "level": 0
+    }
+   ],
+   "header": "MAP_HEADER_GRAND_UNDERGROUND_SPACIOUS_CAVE_BOTTOM_LEFT",
+   "battle_bg": "BACKGROUND_BERTHA",
+   "weather": "OVERWORLD_WEATHER_CLEAR",
+   "battle_terrain": "TERRAIN_CAVE",
+   "water_battle_bg": "BACKGROUND_LUCIAN",
+   "battle_time": "day",
+   "encounters": {
+    "land_rate": 20,
+    "water_rate": 20,
+    "land": [
+     {
+      "species": "SPECIES_MILTANK",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_TAUROS",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_MILTANK",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_TAUROS",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_MILTANK",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_TAUROS",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_MILTANK",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_TAUROS",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_MILTANK",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_TAUROS",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_MILTANK",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_TAUROS",
+      "min": 10,
+      "max": 10
+     }
+    ],
+    "water": [
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     }
+    ]
+   }
+  },
+  "Spacious_Cave_bottommiddle": {
+   "biome": "spacious",
+   "matrix": "map_matrix_303",
+   "area_data": "area_data_089",
+   "maps": [
+    [
+     "MAP_770"
+    ]
+   ],
+   "exits": [
+    {
+     "tile": [
+      28,
+      16
+     ],
+     "facing": "E",
+     "arrive": [
+      27,
+      16
+     ],
+     "step_back": "West",
+     "level": 0
+    },
+    {
+     "tile": [
+      16,
+      27
+     ],
+     "facing": "S",
+     "arrive": [
+      16,
+      26
+     ],
+     "step_back": "North",
+     "level": 0
+    }
+   ],
+   "header": "MAP_HEADER_GRAND_UNDERGROUND_SPACIOUS_CAVE_BOTTOM_MIDDLE",
+   "battle_bg": "BACKGROUND_BERTHA",
+   "weather": "OVERWORLD_WEATHER_CLEAR",
+   "battle_terrain": "TERRAIN_CAVE",
+   "water_battle_bg": "BACKGROUND_LUCIAN",
+   "battle_time": "day",
+   "encounters": {
+    "land_rate": 20,
+    "water_rate": 20,
+    "land": [
+     {
+      "species": "SPECIES_FARFETCHD",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_KRABBY",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_FARFETCHD",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_KRABBY",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_FARFETCHD",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_KRABBY",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_FARFETCHD",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_KRABBY",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_FARFETCHD",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_KRABBY",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_FARFETCHD",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_KRABBY",
+      "min": 10,
+      "max": 10
+     }
+    ],
+    "water": [
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     }
+    ]
+   }
+  },
+  "Spacious_Cave_bottomright": {
+   "biome": "spacious",
+   "matrix": "map_matrix_304",
+   "area_data": "area_data_090",
+   "maps": [
+    [
+     "MAP_771"
+    ]
+   ],
+   "exits": [
+    {
+     "tile": [
+      16,
+      4
+     ],
+     "facing": "N",
+     "arrive": [
+      16,
+      5
+     ],
+     "step_back": "South",
+     "level": 0
+    },
+    {
+     "tile": [
+      28,
+      16
+     ],
+     "facing": "E",
+     "arrive": [
+      27,
+      16
+     ],
+     "step_back": "West",
+     "level": 0
+    }
+   ],
+   "header": "MAP_HEADER_GRAND_UNDERGROUND_SPACIOUS_CAVE_BOTTOM_RIGHT",
+   "battle_bg": "BACKGROUND_BERTHA",
+   "weather": "OVERWORLD_WEATHER_CLEAR",
+   "battle_terrain": "TERRAIN_CAVE",
+   "water_battle_bg": "BACKGROUND_LUCIAN",
+   "battle_time": "day",
+   "encounters": {
+    "land_rate": 20,
+    "water_rate": 20,
+    "land": [
+     {
+      "species": "SPECIES_SLOWPOKE",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_ABSOL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SLOWPOKE",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_ABSOL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SLOWPOKE",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_ABSOL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SLOWPOKE",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_ABSOL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SLOWPOKE",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_ABSOL",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SLOWPOKE",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_ABSOL",
+      "min": 10,
+      "max": 10
+     }
+    ],
+    "water": [
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     }
+    ]
+   }
+  },
+  "Spacious_Cave_fartopleft": {
+   "biome": "spacious",
+   "matrix": "map_matrix_305",
+   "area_data": "area_data_091",
+   "maps": [
+    [
+     "MAP_772"
+    ]
+   ],
+   "exits": [
+    {
+     "tile": [
+      28,
+      16
+     ],
+     "facing": "E",
+     "arrive": [
+      27,
+      16
+     ],
+     "step_back": "West",
+     "level": 0
+    }
+   ],
+   "header": "MAP_HEADER_GRAND_UNDERGROUND_SPACIOUS_CAVE_FAR_TOP_LEFT",
+   "battle_bg": "BACKGROUND_BERTHA",
+   "weather": "OVERWORLD_WEATHER_CLEAR",
+   "battle_terrain": "TERRAIN_CAVE",
+   "water_battle_bg": "BACKGROUND_LUCIAN",
+   "battle_time": "day",
+   "encounters": {
+    "land_rate": 20,
+    "water_rate": 20,
+    "land": [
+     {
+      "species": "SPECIES_MANKEY",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_TEDDIURSA",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_MANKEY",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_TEDDIURSA",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_MANKEY",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_TEDDIURSA",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_MANKEY",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_TEDDIURSA",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_MANKEY",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_TEDDIURSA",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_MANKEY",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_TEDDIURSA",
+      "min": 10,
+      "max": 10
+     }
+    ],
+    "water": [
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     }
+    ]
+   }
+  },
+  "Spacious_Cave_middle": {
+   "biome": "spacious",
+   "matrix": "map_matrix_306",
+   "area_data": "area_data_092",
+   "maps": [
+    [
+     "MAP_773"
+    ]
+   ],
+   "exits": [
+    {
+     "tile": [
+      16,
+      4
+     ],
+     "facing": "N",
+     "arrive": [
+      16,
+      5
+     ],
+     "step_back": "South",
+     "level": 0
+    },
+    {
+     "tile": [
+      28,
+      16
+     ],
+     "facing": "E",
+     "arrive": [
+      27,
+      16
+     ],
+     "step_back": "West",
+     "level": 0
+    }
+   ],
+   "header": "MAP_HEADER_GRAND_UNDERGROUND_SPACIOUS_CAVE_MIDDLE",
+   "battle_bg": "BACKGROUND_BERTHA",
+   "weather": "OVERWORLD_WEATHER_CLEAR",
+   "battle_terrain": "TERRAIN_CAVE",
+   "water_battle_bg": "BACKGROUND_LUCIAN",
+   "battle_time": "day",
+   "encounters": {
+    "land_rate": 20,
+    "water_rate": 20,
+    "land": [
+     {
+      "species": "SPECIES_NATU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SWABLU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_NATU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SWABLU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_NATU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SWABLU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_NATU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SWABLU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_NATU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SWABLU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_NATU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SWABLU",
+      "min": 10,
+      "max": 10
+     }
+    ],
+    "water": [
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     }
+    ]
+   }
+  },
+  "Spacious_Cave_middleleft": {
+   "biome": "spacious",
+   "matrix": "map_matrix_307",
+   "area_data": "area_data_093",
+   "maps": [
+    [
+     "MAP_774"
+    ]
+   ],
+   "exits": [
+    {
+     "tile": [
+      16,
+      4
+     ],
+     "facing": "N",
+     "arrive": [
+      16,
+      5
+     ],
+     "step_back": "South",
+     "level": 0
+    },
+    {
+     "tile": [
+      28,
+      16
+     ],
+     "facing": "E",
+     "arrive": [
+      27,
+      16
+     ],
+     "step_back": "West",
+     "level": 0
+    }
+   ],
+   "header": "MAP_HEADER_GRAND_UNDERGROUND_SPACIOUS_CAVE_MIDDLE_LEFT",
+   "battle_bg": "BACKGROUND_BERTHA",
+   "weather": "OVERWORLD_WEATHER_CLEAR",
+   "battle_terrain": "TERRAIN_CAVE",
+   "water_battle_bg": "BACKGROUND_LUCIAN",
+   "battle_time": "day",
+   "encounters": {
+    "land_rate": 20,
+    "water_rate": 20,
+    "land": [
+     {
+      "species": "SPECIES_DODUO",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_RATTATA",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_DODUO",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_RATTATA",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_DODUO",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_RATTATA",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_DODUO",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_RATTATA",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_DODUO",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_RATTATA",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_DODUO",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_RATTATA",
+      "min": 10,
+      "max": 10
+     }
+    ],
+    "water": [
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     }
+    ]
+   }
+  },
+  "Spacious_Cave_middleright": {
+   "biome": "spacious",
+   "matrix": "map_matrix_308",
+   "area_data": "area_data_094",
+   "maps": [
+    [
+     "MAP_775"
+    ]
+   ],
+   "exits": [
+    {
+     "tile": [
+      16,
+      4
+     ],
+     "facing": "N",
+     "arrive": [
+      16,
+      5
+     ],
+     "step_back": "South",
+     "level": 0
+    },
+    {
+     "tile": [
+      28,
+      16
+     ],
+     "facing": "E",
+     "arrive": [
+      27,
+      16
+     ],
+     "step_back": "West",
+     "level": 0
+    }
+   ],
+   "header": "MAP_HEADER_GRAND_UNDERGROUND_SPACIOUS_CAVE_MIDDLE_RIGHT",
+   "battle_bg": "BACKGROUND_BERTHA",
+   "weather": "OVERWORLD_WEATHER_CLEAR",
+   "battle_terrain": "TERRAIN_CAVE",
+   "water_battle_bg": "BACKGROUND_LUCIAN",
+   "battle_time": "day",
+   "encounters": {
+    "land_rate": 20,
+    "water_rate": 20,
+    "land": [
+     {
+      "species": "SPECIES_SANDSHREW",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SENTRET",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SANDSHREW",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SENTRET",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SANDSHREW",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SENTRET",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SANDSHREW",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SENTRET",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SANDSHREW",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SENTRET",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SANDSHREW",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SENTRET",
+      "min": 10,
+      "max": 10
+     }
+    ],
+    "water": [
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     }
+    ]
+   }
+  },
+  "Spacious_Cave_topleft": {
+   "biome": "spacious",
+   "matrix": "map_matrix_309",
+   "area_data": "area_data_095",
+   "maps": [
+    [
+     "MAP_776"
+    ]
+   ],
+   "exits": [
+    {
+     "tile": [
+      16,
+      4
+     ],
+     "facing": "N",
+     "arrive": [
+      16,
+      5
+     ],
+     "step_back": "South",
+     "level": 0
+    },
+    {
+     "tile": [
+      28,
+      16
+     ],
+     "facing": "E",
+     "arrive": [
+      27,
+      16
+     ],
+     "step_back": "West",
+     "level": 0
+    }
+   ],
+   "header": "MAP_HEADER_GRAND_UNDERGROUND_SPACIOUS_CAVE_TOP_LEFT",
+   "battle_bg": "BACKGROUND_BERTHA",
+   "weather": "OVERWORLD_WEATHER_CLEAR",
+   "battle_terrain": "TERRAIN_CAVE",
+   "water_battle_bg": "BACKGROUND_LUCIAN",
+   "battle_time": "day",
+   "encounters": {
+    "land_rate": 20,
+    "water_rate": 20,
+    "land": [
+     {
+      "species": "SPECIES_TYROGUE",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_ZIGZAGOON",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_TYROGUE",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_ZIGZAGOON",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_TYROGUE",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_ZIGZAGOON",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_TYROGUE",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_ZIGZAGOON",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_TYROGUE",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_ZIGZAGOON",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_TYROGUE",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_ZIGZAGOON",
+      "min": 10,
+      "max": 10
+     }
+    ],
+    "water": [
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     }
+    ]
+   }
+  },
+  "Spacious_Cave_topmiddle": {
+   "biome": "spacious",
+   "matrix": "map_matrix_310",
+   "area_data": "area_data_096",
+   "maps": [
+    [
+     "MAP_777"
+    ]
+   ],
+   "exits": [
+    {
+     "tile": [
+      16,
+      4
+     ],
+     "facing": "N",
+     "arrive": [
+      16,
+      5
+     ],
+     "step_back": "South",
+     "level": 0
+    }
+   ],
+   "header": "MAP_HEADER_GRAND_UNDERGROUND_SPACIOUS_CAVE_TOP_MIDDLE",
+   "battle_bg": "BACKGROUND_BERTHA",
+   "weather": "OVERWORLD_WEATHER_CLEAR",
+   "battle_terrain": "TERRAIN_CAVE",
+   "water_battle_bg": "BACKGROUND_LUCIAN",
+   "battle_time": "day",
+   "encounters": {
+    "land_rate": 20,
+    "water_rate": 20,
+    "land": [
+     {
+      "species": "SPECIES_SKITTY",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_BAGON",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SKITTY",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_BAGON",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SKITTY",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_BAGON",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SKITTY",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_BAGON",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SKITTY",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_BAGON",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SKITTY",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_BAGON",
+      "min": 10,
+      "max": 10
+     }
+    ],
+    "water": [
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     }
+    ]
+   }
+  },
+  "Spacious_Cave_topright": {
+   "biome": "spacious",
+   "matrix": "map_matrix_311",
+   "area_data": "area_data_097",
+   "maps": [
+    [
+     "MAP_778"
+    ]
+   ],
+   "exits": [
+    {
+     "tile": [
+      28,
+      16
+     ],
+     "facing": "E",
+     "arrive": [
+      27,
+      16
+     ],
+     "step_back": "West",
+     "level": 0
+    },
+    {
+     "tile": [
+      16,
+      27
+     ],
+     "facing": "S",
+     "arrive": [
+      16,
+      26
+     ],
+     "step_back": "North",
+     "level": 0
+    }
+   ],
+   "header": "MAP_HEADER_GRAND_UNDERGROUND_SPACIOUS_CAVE_TOP_RIGHT",
+   "battle_bg": "BACKGROUND_BERTHA",
+   "weather": "OVERWORLD_WEATHER_CLEAR",
+   "battle_terrain": "TERRAIN_CAVE",
+   "water_battle_bg": "BACKGROUND_LUCIAN",
+   "battle_time": "day",
+   "encounters": {
+    "land_rate": 20,
+    "water_rate": 20,
+    "land": [
+     {
+      "species": "SPECIES_POOCHYENA",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_VOLTORB",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_POOCHYENA",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_VOLTORB",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_POOCHYENA",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_VOLTORB",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_POOCHYENA",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_VOLTORB",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_POOCHYENA",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_VOLTORB",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_POOCHYENA",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_VOLTORB",
+      "min": 10,
+      "max": 10
+     }
+    ],
+    "water": [
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_SHELLDER",
+      "min": 10,
+      "max": 10
+     },
+     {
+      "species": "SPECIES_CHINCHOU",
+      "min": 10,
+      "max": 10
+     }
+    ]
+   }
+  },
+  "Volcanic_Cave_bottomright": {
+   "biome": "volcanic",
+   "matrix": "map_matrix_312",
+   "area_data": "area_data_098",
+   "maps": [
+    [
+     "MAP_779"
     ]
    ],
    "exits": [
@@ -1571,6 +3936,7 @@
    "weather": "OVERWORLD_WEATHER_CLEAR",
    "battle_terrain": "TERRAIN_CAVE",
    "water_battle_bg": "BACKGROUND_WATER",
+   "battle_time": "",
    "encounters": {
     "land_rate": 20,
     "water_rate": 0,
@@ -1702,11 +4068,11 @@
   },
   "Volcanic_Cave_topleft": {
    "biome": "volcanic",
-   "matrix": "map_matrix_299",
-   "area_data": "area_data_085",
+   "matrix": "map_matrix_313",
+   "area_data": "area_data_099",
    "maps": [
     [
-     "MAP_766"
+     "MAP_780"
     ]
    ],
    "exits": [
@@ -1729,6 +4095,7 @@
    "weather": "OVERWORLD_WEATHER_CLEAR",
    "battle_terrain": "TERRAIN_CAVE",
    "water_battle_bg": "BACKGROUND_WATER",
+   "battle_time": "",
    "encounters": {
     "land_rate": 20,
     "water_rate": 0,
@@ -1860,11 +4227,11 @@
   },
   "Volcanic_Cave_topright": {
    "biome": "volcanic",
-   "matrix": "map_matrix_300",
-   "area_data": "area_data_086",
+   "matrix": "map_matrix_314",
+   "area_data": "area_data_100",
    "maps": [
     [
-     "MAP_767"
+     "MAP_781"
     ]
    ],
    "exits": [
@@ -1900,6 +4267,7 @@
    "weather": "OVERWORLD_WEATHER_CLEAR",
    "battle_terrain": "TERRAIN_CAVE",
    "water_battle_bg": "BACKGROUND_WATER",
+   "battle_time": "",
    "encounters": {
     "land_rate": 20,
     "water_rate": 0,
@@ -2042,6 +4410,20 @@
   "map_data_764.bin",
   "map_data_765.bin",
   "map_data_766.bin",
-  "map_data_767.bin"
+  "map_data_767.bin",
+  "map_data_768.bin",
+  "map_data_769.bin",
+  "map_data_770.bin",
+  "map_data_771.bin",
+  "map_data_772.bin",
+  "map_data_773.bin",
+  "map_data_774.bin",
+  "map_data_775.bin",
+  "map_data_776.bin",
+  "map_data_777.bin",
+  "map_data_778.bin",
+  "map_data_779.bin",
+  "map_data_780.bin",
+  "map_data_781.bin"
  ]
 }

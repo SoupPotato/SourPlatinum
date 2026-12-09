@@ -62,6 +62,7 @@ typedef struct HideawayTerrain {
     u16 mapHeaderID;
     u16 terrain;
     u16 waterBackground;
+    u16 backgroundTime;
 } HideawayTerrain;
 
 #include "data/underground_hideaway_terrain.h"
@@ -517,6 +518,13 @@ static void SetBackgroundAndTerrain(FieldBattleDTO *dto, const FieldSystem *fiel
     }
 
     dto->terrain = CalcTerrain(fieldSystem, dto->background);
+    dto->backgroundTime = BATTLE_BG_TIME_CLOCK;
+
+    for (int i = 0; i < NELEMS(sHideawayTerrains); i++) {
+        if (sHideawayTerrains[i].mapHeaderID == fieldSystem->location->mapHeaderID) {
+            dto->backgroundTime = sHideawayTerrains[i].backgroundTime;
+        }
+    }
 
     if (player->playerState != PLAYER_AVATAR_SURFING) {
         for (int i = 0; i < NELEMS(sHideawayTerrains); i++) {

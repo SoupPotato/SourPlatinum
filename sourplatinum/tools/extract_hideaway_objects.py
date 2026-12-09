@@ -269,15 +269,19 @@ def png_rgba(w, h, rows):
 
 
 def make_tile_sprite(apicula, entry, tex_owner):
-    tris, g = load_map(apicula, {'map': entry['map'], 'texture_set': entry['texture_set']})
-    if not tris:
-        print('skipped %s: map %d did not convert' % (entry['key'], entry['map']))
-        return
-    image = next((v for v in glb_images(g).values() if v == entry['material']), None)
-    src = os.path.join(os.path.dirname(g), (image or '') + '.png')
-    if not image or not os.path.exists(src):
-        print('skipped %s: %s not found in map %d' % (entry['key'], entry['material'], entry['map']))
-        return
+    if 'sheet' in entry:
+        src = os.path.join(B.ASSETS, entry['sheet'])
+        entry = dict(entry, material=os.path.splitext(os.path.basename(src))[0], map=entry['sheet'])
+    else:
+        tris, g = load_map(apicula, {'map': entry['map'], 'texture_set': entry['texture_set']})
+        if not tris:
+            print('skipped %s: map %d did not convert' % (entry['key'], entry['map']))
+            return
+        image = next((v for v in glb_images(g).values() if v == entry['material']), None)
+        src = os.path.join(os.path.dirname(g), (image or '') + '.png')
+        if not image or not os.path.exists(src):
+            print('skipped %s: %s not found in map %d' % (entry['key'], entry['material'], entry['map']))
+            return
     x, y, pw, ph = entry['rect']
     rows = [row[x:x + pw] for row in B.read_png(src)[2][y:y + ph]]
     raw = png_rgba(pw, ph, rows)
@@ -298,7 +302,7 @@ def make_tile_sprite(apicula, entry, tex_owner):
             'walkable': entry.get('walkable', False), 'textures': {tex: os.path.join('tex', tex + '.png')}, 'groups': [group]}
     json.dump(mesh, open(os.path.join(OUT, entry['key'] + '.json'), 'w'), separators=(',', ':'))
     render_icon(mesh['groups'], {tex: B.read_png(os.path.join(TEX_OUT, tex + '.png'))}, os.path.join(OUT, 'icon_' + entry['key'] + '.png'))
-    print('%-20s %dx%d from %s in map %d' % (entry['key'], pw, ph, entry['material'], entry['map']))
+    print('%-20s %dx%d from %s in map %s' % (entry['key'], pw, ph, entry['material'], entry['map']))
 
 
 def main():

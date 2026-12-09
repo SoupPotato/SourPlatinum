@@ -24,6 +24,11 @@
 #include "savedata.h"
 #include "trainer_info.h"
 
+#define BATTLE_BG_TIME_CLOCK   0
+#define BATTLE_BG_TIME_DAY     1
+#define BATTLE_BG_TIME_EVENING 2
+#define BATTLE_BG_TIME_NIGHT   3
+
 typedef struct BattleRecords {
     int totalTurns;
     int totalFainted;
@@ -67,6 +72,7 @@ typedef struct FieldBattleDTO {
     int mapLabelTextID;
     int mapHeaderID;
     enum TimeOfDay timeOfDay;
+    int backgroundTime;
     enum EvolutionMethod mapEvolutionMethod;
     BOOL visitedContestHall;
     BOOL metBebe;

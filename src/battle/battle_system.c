@@ -798,9 +798,24 @@ enum TimeOfDay BattleSystem_GetTime(BattleSystem *battleSys)
     return battleSys->time;
 }
 
+static enum TimeOfDay BackgroundTime(BattleSystem *battleSys)
+{
+    switch (battleSys->backgroundTime) {
+    case BATTLE_BG_TIME_DAY:
+        return TIMEOFDAY_DAY;
+    case BATTLE_BG_TIME_EVENING:
+        return TIMEOFDAY_TWILIGHT;
+    case BATTLE_BG_TIME_NIGHT:
+        return TIMEOFDAY_NIGHT;
+    default:
+        return battleSys->time;
+    }
+}
+
 int BattleSystem_GetBackgroundTimeOffset(BattleSystem *battleSys)
 {
     int offset;
+    enum TimeOfDay time = BackgroundTime(battleSys);
 
     switch (battleSys->background) {
     case BACKGROUND_PLAIN:
@@ -809,7 +824,7 @@ int BattleSystem_GetBackgroundTimeOffset(BattleSystem *battleSys)
     case BACKGROUND_FOREST:
     case BACKGROUND_MOUNTAIN:
     case BACKGROUND_SNOW:
-        switch (battleSys->time) {
+        switch (time) {
         case TIMEOFDAY_MORNING:
         case TIMEOFDAY_DAY:
             offset = 0;
@@ -827,7 +842,7 @@ int BattleSystem_GetBackgroundTimeOffset(BattleSystem *battleSys)
         offset = 0;
 
         if (battleSys->background >= CUSTOM_BATTLE_BACKGROUND_FIRST) {
-            switch (battleSys->time) {
+            switch (time) {
             case TIMEOFDAY_TWILIGHT:
                 offset = 1;
                 break;
@@ -847,7 +862,7 @@ int BattleSystem_GetBackgroundTimeOffset(BattleSystem *battleSys)
 
 int BattleSystem_GetTerrainTimeOffset(BattleSystem *battleSys)
 {
-    if (battleSys->dayTerrainPalette) {
+    if (battleSys->dayTerrainPalette && battleSys->backgroundTime == BATTLE_BG_TIME_CLOCK) {
         return 0;
     }
 

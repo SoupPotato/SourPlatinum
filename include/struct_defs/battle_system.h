@@ -113,6 +113,7 @@ struct BattleSystem {
     int mapHeader;
     u32 battleStatusMask;
     enum TimeOfDay time;
+    int backgroundTime;
     BOOL dayTerrainPalette;
     int safariBalls;
     u8 battleParticipantMask[MAX_BATTLERS];

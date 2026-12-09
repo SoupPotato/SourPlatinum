@@ -402,6 +402,62 @@
       "3,9": {
         "room": "Volcanic_Cave_topleft",
         "doors": {}
+      },
+      "12,12": {
+        "room": "Dazzling_Cave_bottomright",
+        "doors": {}
+      },
+      "2,10": {
+        "room": "Dazzling_Cave_topright",
+        "doors": {}
+      },
+      "6,2": {
+        "room": "Dazzling_Cave_topleft",
+        "doors": {}
+      },
+      "9,8": {
+        "room": "Dazzling_Cave_middle",
+        "doors": {}
+      },
+      "3,3": {
+        "room": "Spacious_Cave_fartopleft",
+        "doors": {}
+      },
+      "4,5": {
+        "room": "Spacious_Cave_topmiddle",
+        "doors": {}
+      },
+      "5,3": {
+        "room": "Spacious_Cave_topleft",
+        "doors": {}
+      },
+      "8,3": {
+        "room": "Spacious_Cave_middleleft",
+        "doors": {}
+      },
+      "10,1": {
+        "room": "Spacious_Cave_bottomleft",
+        "doors": {}
+      },
+      "10,6": {
+        "room": "Spacious_Cave_middle",
+        "doors": {}
+      },
+      "12,8": {
+        "room": "Spacious_Cave_bottommiddle",
+        "doors": {}
+      },
+      "9,11": {
+        "room": "Spacious_Cave_middleright",
+        "doors": {}
+      },
+      "12,13": {
+        "room": "Spacious_Cave_bottomright",
+        "doors": {}
+      },
+      "6,12": {
+        "room": "Spacious_Cave_topright",
+        "doors": {}
       }
     }
   },

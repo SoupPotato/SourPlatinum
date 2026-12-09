@@ -306,7 +306,21 @@ matrix_data_srcs = files(
     'map_matrix_297.json',
     'map_matrix_298.json',
     'map_matrix_299.json',
-    'map_matrix_300.json'
+    'map_matrix_300.json',
+    'map_matrix_301.json',
+    'map_matrix_302.json',
+    'map_matrix_303.json',
+    'map_matrix_304.json',
+    'map_matrix_305.json',
+    'map_matrix_306.json',
+    'map_matrix_307.json',
+    'map_matrix_308.json',
+    'map_matrix_309.json',
+    'map_matrix_310.json',
+    'map_matrix_311.json',
+    'map_matrix_312.json',
+    'map_matrix_313.json',
+    'map_matrix_314.json'
 )
 
 map_matrix_narc = custom_target('map_matrix.narc',

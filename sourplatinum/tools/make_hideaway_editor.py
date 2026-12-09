@@ -239,7 +239,8 @@ kbd { background: #00000055; border: 1px solid var(--line); border-radius: 3px; 
   <label>Battle background <select id="battleBg"></select></label>
   <label>Battle ground <select id="battleTerrain"></select></label>
   <label title="Background for battles while surfing in this room.">Surf battle background <select id="waterBattleBg"></select></label>
-  <label title="Overworld weather in this room. Snow and the blizzard also start battles with Hail, as on Route 217; cold mist on its own does not.">Weather <select id="weather"></select></label>
+  <label title="Which day, evening or night palette battles in this room use. Real time follows the DS clock. Only backgrounds with time-of-day palettes change (outdoor ones and custom ones like Icy Cave).">Battle time of day <select id="battleTime"><option value="">Real time</option><option value="day">Day</option><option value="evening">Evening</option><option value="night">Night</option></select></label>
+  <label title="Overworld weather in this room. Snow and the blizzard also start battles with Hail, as on Route 217; cold mist on its own does not. The blue and red glows only change how the room looks.">Weather <select id="weather"></select></label>
   <label title="The game map this room uses. Leave empty to make one from the hideaway name. Two rooms must not share one.">Map header <input type="text" id="mapHeader" size="40" spellcheck="false"></label>
 </div>
 <main>
@@ -425,6 +426,7 @@ function lightingTint() {
   return here.map((v, k) => ref[k] > 0 ? Math.min(1, v / ref[k]) : 1);
 }
 function battleTime() {
+  if (extra.battle_time) return extra.battle_time;
   const label = (LIGHTING[currentLighting()] || {}).label || '';
   if (/Night/.test(label)) return 'night';
   if (/Sunset|Dusk/.test(label)) return 'evening';
@@ -435,7 +437,15 @@ function wallStyle() { return extra.walls || BIOMES[biome].walls; }
 function brightness() { return extra.brightness === undefined ? 1 : +extra.brightness; }
 const SYMMETRIES = [[1, 0, 0, 1], [0, -1, 1, 0], [-1, 0, 0, -1], [0, 1, -1, 0], [-1, 0, 0, 1], [1, 0, 0, -1], [0, 1, 1, 0], [0, -1, -1, 0]];
 const EDGE_OF = {};
-for (const [f, v] of Object.entries(EDGES.families)) EDGE_OF[f] = v.edge;
+for (const [f, v] of Object.entries(EDGES.families)) if (!v.material) EDGE_OF[f] = v.edge;
+const GRASSY = ['ngrass', 'hage', 'lgreen', 'rhana', 'nhana', 'shana', 'bf_ngrass', 't3_fl_b.1', 't3_fl_p.1', 't3_fl_r.1', 't3_fl_y.1'].concat(Object.values(EDGE_OF));
+const SHORE = EDGES.families.shore || null;
+const SHORE_LIQUIDS = ['sea_still'];
+function shrinkCorners(corners) {
+  const cu = corners.reduce((a, c) => a + c[0], 0) / corners.length, cv = corners.reduce((a, c) => a + c[1], 0) / corners.length, d = 0.6 / 32;
+  const pull = (v, m) => v + Math.max(-d, Math.min(d, m - v));
+  return corners.map(c => [pull(c[0], cu), pull(c[1], cv)]);
+}
 function nameOf(key) { if (!key) return null; return key[0] === '@' ? BIOMES[biome][key.slice(1)] : key; }
 function canonMask(mask) {
   const m = mask.split('');
@@ -460,7 +470,46 @@ function edgeFor(x, z, lv) {
   const entry = EDGES.families[fam].masks[mask] || EDGES.canonical[canonMask(mask)];
   if (!entry) return { fill: fam };
   const corners = entry[(x % 2) + '' + (z % 2)] || Object.values(entry)[0];
-  return { sheet: 'floors/' + EDGE_OF[fam], corners, overlay: !!EDGES.families[fam].overlay };
+  const family = EDGES.families[fam];
+  if (family.overlay_edge && !GRASSY.includes(nameOf(Pn[z][x]))) return { sheet: 'decals/' + family.overlay_edge, corners: shrinkCorners(corners), under: Pn[z][x], sink: true };
+  return { sheet: 'floors/' + EDGE_OF[fam], corners, overlay: !!family.overlay };
+}
+function rockyWall(x, z, level, lv) {
+  if (!inside(x, z) || T[z][x] !== '#' || lv.L[z][x] <= level) return null;
+  const seen = {};
+  let grass = false;
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const a = x + dx, b = z + dy;
+    if ((!dx && !dy) || !inside(a, b) || lv.L[b][a] !== level || lv.slope[b][a] || T[b][a] !== '.') continue;
+    const nm = nameOf(Pn[b][a]);
+    if (EDGES.grass_rim && nm === EDGES.grass_rim.material) grass = true;
+    if (Pn[b][a] && !GRASSY.includes(nm) && !EDGE_OF[nm]) seen[Pn[b][a]] = (seen[Pn[b][a]] || 0) + (dx === 0 || dy === 0 ? 2 : 1);
+  }
+  const keys = Object.keys(seen);
+  if (!keys.length || !grass) return null;
+  return keys.reduce((a, b) => seen[b] > seen[a] ? b : a);
+}
+function grassRim(x, z, lv) {
+  const R = EDGES.grass_rim, level = lv.L[z][x];
+  if (!R || T[z][x] !== '.' || lv.slope[z][x] || nameOf(Pn[z][x]) !== R.material) return null;
+  let mask = '';
+  const under = {};
+  for (const [dx, dy] of EDGES.neighbours) {
+    const xx = x + dx, zz = z + dy;
+    const floor = inside(xx, zz) && lv.L[zz][xx] === level && !lv.slope[zz][xx] && T[zz][xx] === '.';
+    const key = floor ? Pn[zz][xx] : rockyWall(xx, zz, level, lv);
+    const nm = nameOf(key);
+    const on = !!key && !GRASSY.includes(nm) && !EDGE_OF[nm];
+    mask += on ? '1' : '0';
+    if (on) under[key] = (under[key] || 0) + (dx === 0 || dy === 0 ? 2 : 1);
+  }
+  const keys = Object.keys(under);
+  if (!keys.length) return null;
+  const best = keys.reduce((a, b) => under[b] > under[a] ? b : a);
+  const entry = EDGES.families[R.masks_from].masks[mask] || EDGES.canonical[canonMask(mask)];
+  if (!entry) return { fill: best };
+  const corners = entry[(x % 2) + '' + (z % 2)] || Object.values(entry)[0];
+  return { sheet: 'decals/' + R.edge, corners: shrinkCorners(corners), under: best, sink: true };
 }
 function edgeUV(corners, px, py) {
   const s = px / 16, t = py / 16, [nw, ne, se, sw] = corners;
@@ -961,7 +1010,8 @@ fillSelect('battleBg', BGS.map(b => [b, pretty(b)]));
 fillSelect('battleTerrain', TERRAINS.map(t => [t, pretty(t)]));
 fillSelect('waterBattleBg', BGS.map(b => [b, pretty(b)]));
 fillSelect('weather', [['OVERWORLD_WEATHER_CLEAR', 'None'], ['OVERWORLD_WEATHER_COLD_MIST', 'Cold mist (Route 216, no snow)'], ['OVERWORLD_WEATHER_BLIZZARD', 'Cold mist and blizzard (Route 217)'],
-  ['OVERWORLD_WEATHER_HEAVY_SNOW', 'Heavy snow'], ['OVERWORLD_WEATHER_SNOWING', 'Snowfall'], ['OVERWORLD_WEATHER_FOG', 'Fog']]);
+  ['OVERWORLD_WEATHER_HEAVY_SNOW', 'Heavy snow'], ['OVERWORLD_WEATHER_SNOWING', 'Snowfall'], ['OVERWORLD_WEATHER_FOG', 'Fog'],
+  ['OVERWORLD_WEATHER_29', 'Blue glow (Snowpoint Temple)'], ['OVERWORLD_WEATHER_28', 'Red glow (Stark Mountain)']]);
 const previewImages = {};
 function previewImage(src, then) {
   if (!src) return null;
@@ -983,8 +1033,9 @@ function drawPreviews() {
   const bg = previewImage(bgs[time] || bgs.day, drawPreviews);
   if (bg) g.drawImage(bg, 0, 0);
   const t = BATTLE.terrains[terrain] || {};
-  const enemy = t.enemy ? previewImage(t.enemy[time] || t.enemy.day, drawPreviews) : null;
-  const player = t.player ? previewImage(t.player[time] || t.player.day, drawPreviews) : null;
+  const groundTime = extra.battle_time ? time : 'day';
+  const enemy = t.enemy ? previewImage(t.enemy[groundTime] || t.enemy.day, drawPreviews) : null;
+  const player = t.player ? previewImage(t.player[groundTime] || t.player.day, drawPreviews) : null;
   if (enemy) g.drawImage(enemy, 184 - enemy.width / 2, 92 - enemy.height / 2);
   if (player) g.drawImage(player, 64 - player.width / 2, 132 - player.height / 2);
   const lc = document.getElementById('lightPreview'), l = lc.getContext('2d');
@@ -1102,6 +1153,7 @@ function refreshSettings() {
   document.getElementById('battleTerrain').value = extra.battle_terrain || DEFAULT_TERRAIN[biome] || 'TERRAIN_CAVE';
   document.getElementById('weather').value = extra.weather || 'OVERWORLD_WEATHER_CLEAR';
   document.getElementById('waterBattleBg').value = extra.water_battle_bg || 'BACKGROUND_WATER';
+  document.getElementById('battleTime').value = extra.battle_time || '';
   document.getElementById('mapHeader').value = extra.header || '';
   document.getElementById('mapHeader').placeholder = autoHeader();
   drawPreviews();
@@ -1119,6 +1171,7 @@ document.getElementById('battleBg').onchange = e => setting('battle_bg', e.targe
 document.getElementById('battleTerrain').onchange = e => setting('battle_terrain', e.target.value, DEFAULT_TERRAIN[biome] || 'TERRAIN_CAVE');
 document.getElementById('weather').onchange = e => setting('weather', e.target.value, 'OVERWORLD_WEATHER_CLEAR');
 document.getElementById('waterBattleBg').onchange = e => setting('water_battle_bg', e.target.value, 'BACKGROUND_WATER');
+document.getElementById('battleTime').onchange = e => setting('battle_time', e.target.value, '');
 function autoHeader() {
   return 'MAP_HEADER_GRAND_UNDERGROUND_' + (document.getElementById('name').value || 'hideaway').toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 }
@@ -1406,6 +1459,45 @@ setTool('.');
       }
       return kind === '~' ? '@liquid' : '@floor';
     }
+    const shoreLand = (x, z, lvl) => inside(x, z) && L[z][x] === lvl && !SL[z][x] && T[z][x] === '.' && nameOf(Pn[z][x]) === SHORE.material;
+    function shoreWater(x, z) {
+      const lvl = L[z][x];
+      if (!SHORE || T[z][x] !== '~' || !SHORE_LIQUIDS.includes(nameOf(nearestPaint(x, z, '~')))) return false;
+      for (const [dx, dy] of NB) if (inside(x + dx, z + dy) && !isWater(x + dx, z + dy, lvl) && !shoreLand(x + dx, z + dy, lvl)) return false;
+      return true;
+    }
+    function isShore(x, z) {
+      if (T[z][x] === '~') return shoreWater(x, z);
+      const lvl = L[z][x];
+      if (!SHORE || !shoreLand(x, z, lvl)) return false;
+      for (const [dx, dy] of NB) if (inside(x + dx, z + dy) && isWater(x + dx, z + dy, lvl) && !shoreWater(x + dx, z + dy)) return false;
+      return true;
+    }
+    function shoreTris(x, z) {
+      const lvl = L[z][x], base = lvl * STOREY;
+      const land = (a, b) => inside(a, b) && !isWater(a, b, lvl);
+      let mask = '';
+      for (const [dx, dy] of EDGES.neighbours) mask += land(x + dx, z + dy) ? '1' : '0';
+      const white = [1, 1, 1];
+      if (mask === '00000000') {
+        const q = [[0, 0], [16, 0], [16, 16], [0, 16]];
+        return [[0, 1, 2], [0, 2, 3]].map(([a, b, d]) => ({ path: texPath(nearestPaint(x, z, '~')), p: [q[a], q[b], q[d]].map(([px, py]) => [px, py, base - 8]), uv: [[0, 0], [0, 0], [0, 0]], c: [white, white, white], w: true }));
+      }
+      const entry = SHORE.masks[mask] || SHORE.canonical[canonMask(mask)];
+      if (!entry) return null;
+      const corners = entry[(x % 2) + '' + (z % 2)] || Object.values(entry)[0];
+      const high = (dx, dy) => land(x + dx, z) || land(x, z + dy) || land(x + dx, z + dy);
+      const [nw, ne, se, sw] = [[0, 16, high(-1, -1)], [16, 16, high(1, -1)], [16, 0, high(1, 1)], [0, 0, high(-1, 1)]].map(([px, py, h]) => [px, py, h ? 0 : -8]);
+      const tris = ne[2] !== sw[2] ? [[nw, se, ne], [nw, sw, se]] : [[nw, sw, ne], [ne, sw, se]];
+      return tris.map(tri => ({ path: 'floors/hamabe', p: tri.map(p => [p[0], p[1], p[2] + base]), uv: tri.map(p => edgeUV(corners, p[0], p[1])), c: tri.map(p => p[2] === 0 ? [0.807, 0.807, 0.807] : white), w: false }));
+    }
+    function sunkFloor(x, z, o, under, cols) {
+      const level = L[z][x];
+      const reach = (dx, dy) => inside(x + dx, z + dy) && T[z + dy][x + dx] !== '~' && L[z + dy][x + dx] >= level ? 1 : 0;
+      const x0 = -reach(-1, 0), x1 = 16 + reach(1, 0), y0 = -reach(0, 1), y1 = 16 + reach(0, -1), zz = o * STOREY - 0.4;
+      const q = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+      return [[0, 1, 2], [0, 2, 3]].map(([a, b, d]) => ({ path: texPath(under), p: [q[a], q[b], q[d]].map(([px, py]) => [px, py, zz]), uv: [[0, 0], [0, 0], [0, 0]], c: [cols[0], cols[0], cols[0]], w: true }));
+    }
     const info = (x, z) => inside(x, z) ? [L[z][x], SL[z][x]] : null;
     const same = (a, b) => a && a[0] === b[0] && a[1] === b[1];
     function code(x, z) {
@@ -1440,6 +1532,21 @@ setTool('.');
       }
       return Pn[z][x] || '@floor';
     }
+    function floorPaint(x, z, level, pts) {
+      if (T[z][x] === '.' && same(info(x, z), [level, false]) && Pn[z][x]) return Pn[z][x];
+      const rocky = rockyWall(x, z, level, lv);
+      if (rocky) return rocky;
+      const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+      let best = null;
+      for (const [dx, dy] of [[0, -1], [-1, 0], [1, 0], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        const a = x + dx, b = z + dy;
+        if (!same(info(a, b), [level, false]) || T[b][a] !== '.' || !Pn[b][a]) continue;
+        const x0 = dx * 16, y0 = -dy * 16;
+        const d = Math.hypot(Math.max(x0 - cx, 0, cx - x0 - 16), Math.max(y0 - cy, 0, cy - y0 - 16));
+        if (!best || d < best[0] - 1e-6) best = [d, Pn[b][a]];
+      }
+      return best ? best[1] : paintAt(x, z, level);
+    }
     const walls = 'walls_' + wallStyle() + '/';
     const matPath = m => WALL_TEXTURES.includes(m) ? walls + m : (m === 'dun_dhole' || m === 'dun_ent2') ? m : texPath(m);
     const tiles = [];
@@ -1450,13 +1557,17 @@ setTool('.');
         const out = [];
         const wsig = waterSig(x, z);
         const pondLiquid = wsig ? nameOf(nearestPaint(x, z, '~')) : null;
-        if (wsig && PONDS[pondLiquid] && t === '~') {
+        const shore = wsig && !PONDS[pondLiquid] && isShore(x, z);
+        const shoreOut = shore && t === '~' ? shoreTris(x, z) : null;
+        if (shoreOut) {
+          for (const tr of shoreOut) out.push(tr);
+        } else if (wsig && PONDS[pondLiquid] && t === '~') {
           const liquid = nearestPaint(x, z, '~'), landPath = texPath(nearestPaint(x, z, '.'));
           for (const tr of pondTris(wsig, 16 * x, 16 * (N - z - 1))) {
             const path = tr.m === 'water' ? texPath(liquid) : tr.m === 'floor' ? landPath : PONDS[pondLiquid][tr.m];
             out.push({ path, p: tr.p.map(p => [p[0], p[1], p[2] + level * STOREY]), uv: tr.uv, c: tr.c, w: tr.w });
           }
-        } else if (wsig && !PONDS[pondLiquid]) {
+        } else if (wsig && !PONDS[pondLiquid] && !(shore && t !== '~')) {
           const liquid = nearestPaint(x, z, '~'), lname = nameOf(liquid);
           const kit = WATER_KIT.kits[lname] ? lname : 'sea';
           const landPath = texPath(nearestPaint(x, z, '.'));
@@ -1473,7 +1584,8 @@ setTool('.');
         } else if (!(!slope && (t === '#' || t === 'X') && !Pn[z][x])) {
           const [sig, o] = code(x, z);
           const topPaint = (t === '#' || t === 'X') ? Pn[z][x] : null;
-          const edge = edgeFor(x, z, lv);
+          const edge = edgeFor(x, z, lv) || grassRim(x, z, lv);
+          let sunk = false;
           for (const tr of (SQ.has(x + ',' + z) && squarePiece(sig)) || piece(sig)) {
             const zs = tr.p.map(p => p[2]);
             const flat = Math.max(...zs) - Math.min(...zs) < 0.01;
@@ -1482,13 +1594,16 @@ setTool('.');
             if (BASE_FLOORS.includes(tr.m) && Math.max(...zs) < 1 && edge && edge.fill) { path = texPath(edge.fill); world = true; }
             else if (BASE_FLOORS.includes(tr.m) && Math.max(...zs) < 1 && edge) {
               path = edge.sheet; uv = tr.p.map(p => edgeUV(edge.corners, p[0], p[1]));
-              if (edge.overlay) {
+              if (edge.sink && !sunk) {
+                sunk = true;
+                for (const s of sunkFloor(x, z, o, edge.under, cols)) out.push(s);
+              } else if (edge.overlay) {
                 out.push({ path: texPath(paintAt(x, z, o)), p: tr.p.map(p => [p[0], p[1], p[2] + o * STOREY]), uv: tr.uv, c: cols, w: true });
                 out.push({ path, p: tr.p.map(p => [p[0], p[1], p[2] + o * STOREY + 0.4]), uv, c: cols, w: false });
                 continue;
               }
             }
-            else if (BASE_FLOORS.includes(tr.m) && Math.max(...zs) < 1) { path = slope && t === '#' && WALL_EDGES[wallStyle()] ? texPath(WALL_EDGES[wallStyle()]) : texPath(paintAt(x, z, o)); world = true; }
+            else if (BASE_FLOORS.includes(tr.m) && Math.max(...zs) < 1) { path = slope && t === '#' && WALL_EDGES[wallStyle()] ? texPath(WALL_EDGES[wallStyle()]) : texPath(floorPaint(x, z, o, tr.p)); world = true; }
             else if (flat && (TOP_FLOORS.includes(tr.m) || BASE_FLOORS.includes(tr.m)) && topPaint && Math.abs(o * STOREY + zs[0] - level * STOREY) < 0.5) {
               path = texPath(topPaint); world = true; cols = [[0.81, 0.81, 0.81], [0.81, 0.81, 0.81], [0.81, 0.81, 0.81]];
             } else if (BASE_FLOORS.includes(tr.m)) path = walls + 'dun_floor';

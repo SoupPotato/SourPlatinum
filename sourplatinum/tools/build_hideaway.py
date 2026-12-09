@@ -1,3 +1,4 @@
+import collections
 import json
 import math
 import os
@@ -46,9 +47,17 @@ def untransform(tris, m):
             col = [col[0], col[2], col[1]]
         out.append(dict(t, p=pts, uv=uv, c=col))
     return out
-EDGE_OF = {f: v['edge'] for f, v in EDGES['families'].items()}
+EDGE_OF = {f: v['edge'] for f, v in EDGES['families'].items() if 'material' not in v}
 OVERLAY_EDGES = {v['edge'] for v in EDGES['families'].values() if v.get('overlay')}
 EDGE_NEIGHBOURS = [tuple(n) for n in EDGES['neighbours']]
+GRASS_RIM = EDGES.get('grass_rim')
+GRASSY = ('ngrass', 'hage', 'lgreen', 'rhana', 'nhana', 'shana', 'bf_ngrass', 't3_fl_b.1', 't3_fl_p.1', 't3_fl_r.1', 't3_fl_y.1') + tuple(EDGE_OF.values())
+SHORE = EDGES['families'].get('shore')
+SHORE_LIQUIDS = ('sea_still',)
+DECAL_EDGES = set(v['overlay_edge'] for v in EDGES['families'].values() if v.get('overlay_edge')) | ({GRASS_RIM['edge']} if GRASS_RIM else set())
+SHORE_COLOUR = [0.807, 0.807, 0.807]
+SINK_DEPTH = 0.4
+SINK_REACH = 1.0
 
 
 def canonical_mask(mask):
@@ -57,6 +66,14 @@ def canonical_mask(mask):
         if m[a] == '1' or m[b] == '1':
             m[d] = '0'
     return ''.join(m)
+
+
+def shrink_corners(corners, texels=32.0, inset=0.6):
+    cu = sum(c[0] for c in corners) / len(corners)
+    cv = sum(c[1] for c in corners) / len(corners)
+    d = inset / texels
+    pull = lambda v, m: v + max(-d, min(d, m - v))
+    return [(pull(c[0], cu), pull(c[1], cv)) for c in corners]
 
 
 def bilinear(corners, x, y):
@@ -709,7 +726,127 @@ class Hideaway:
         if entry is None:
             return ('fill', fam)
         corners = entry.get('%d%d' % (c % 2, r % 2)) or next(iter(entry.values()))
-        return (EDGE_OF[fam], corners)
+        own = self.paint[r][c]
+        family = EDGES['families'][fam]
+        if family.get('overlay_edge') and own not in GRASSY:
+            return (family['overlay_edge'], corners, own)
+        if EDGE_OF[fam] in OVERLAY_EDGES:
+            return (EDGE_OF[fam], corners, self.paint_at(c, r, level))
+        return (EDGE_OF[fam], corners, None)
+
+    def grass_rim(self, c, r):
+        level = self.L[r][c]
+        if not GRASS_RIM or self.grid[r][c] != '.' or self.slope[r][c] or self.paint[r][c] != GRASS_RIM['material']:
+            return None
+        mask, under = '', collections.Counter()
+        for dx, dy in EDGE_NEIGHBOURS:
+            a, b = c + dx, r + dy
+            floor = self.info(a, b) == (level, False) and self.grid[b][a] == '.'
+            paint = self.paint[b][a] if floor else self.rocky_wall(a, b, level)
+            on = bool(paint) and paint not in GRASSY and paint not in EDGE_OF
+            mask += '1' if on else '0'
+            if on:
+                under[paint] += 2 if dx == 0 or dy == 0 else 1
+        if not under:
+            return None
+        entry = EDGES['families'][GRASS_RIM['masks_from']]['masks'].get(mask) or EDGES['canonical'].get(canonical_mask(mask))
+        if entry is None:
+            return ('fill', under.most_common(1)[0][0])
+        corners = entry.get('%d%d' % (c % 2, r % 2)) or next(iter(entry.values()))
+        return (GRASS_RIM['edge'], corners, under.most_common(1)[0][0])
+
+    def rocky_wall(self, c, r, level):
+        if not self.inside(c, r) or self.grid[r][c] != '#' or self.L[r][c] <= level:
+            return None
+        seen = collections.Counter()
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                a, b = c + dx, r + dy
+                if (dx or dy) and self.info(a, b) == (level, False) and self.grid[b][a] == '.':
+                    p = self.paint[b][a]
+                    if p and p not in GRASSY and p not in EDGE_OF:
+                        seen[p] += 2 if dx == 0 or dy == 0 else 1
+        if not seen or not any(self.info(c + dx, r + dy) == (level, False) and self.grid[r + dy][c + dx] == '.' and self.paint[r + dy][c + dx] == GRASS_RIM['material']
+                               for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dx or dy):
+            return None
+        return seen.most_common(1)[0][0]
+
+    def floor_paint(self, c, r, level, pts):
+        if self.grid[r][c] == '.' and self.info(c, r) == (level, False) and self.paint[r][c]:
+            return self.paint[r][c]
+        rocky = GRASS_RIM and self.rocky_wall(c, r, level)
+        if rocky:
+            return rocky
+        cx = sum(p[0] for p in pts) / len(pts)
+        cy = sum(p[1] for p in pts) / len(pts)
+        best = None
+        for dx, dy in ((0, -1), (-1, 0), (1, 0), (0, 1), (-1, -1), (1, -1), (-1, 1), (1, 1)):
+            a, b = c + dx, r + dy
+            if self.info(a, b) != (level, False) or self.grid[b][a] != '.' or not self.paint[b][a]:
+                continue
+            x0, y0 = dx * B.T, -dy * B.T
+            d = math.hypot(max(x0 - cx, 0, cx - x0 - B.T), max(y0 - cy, 0, cy - y0 - B.T))
+            if best is None or d < best[0] - 1e-6:
+                best = (d, self.paint[b][a])
+        return best[1] if best else self.paint_at(c, r, level)
+
+    def sunk_floor(self, c, r, o, mat, cols):
+        level = self.L[r][c]
+        reach = lambda dx, dy: SINK_REACH if self.inside(c + dx, r + dy) and self.grid[r + dy][c + dx] != '~' and self.L[r + dy][c + dx] >= level else 0.0
+        x0, x1 = -reach(-1, 0), B.T + reach(1, 0)
+        y0, y1 = -reach(0, 1), B.T + reach(0, -1)
+        z = o * STOREY - SINK_DEPTH
+        quad = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+        return [{'m': mat, 'p': [[x, y, z] for x, y in (quad[a], quad[b], quad[d])], 'uv': [[0, 0]] * 3, 'c': [cols[0]] * 3, 'w': True, 'sunk': True}
+                for a, b, d in ((0, 1, 2), (0, 2, 3))]
+
+    def shore_land(self, c, r, level):
+        return self.info(c, r) == (level, False) and self.grid[r][c] == '.' and self.paint[r][c] == SHORE['material']
+
+    def shore_water(self, c, r):
+        level = self.L[r][c]
+        if not SHORE or self.grid[r][c] != '~' or self.nearest_paint(c, r, '~') not in SHORE_LIQUIDS:
+            return False
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                a, b = c + dx, r + dy
+                if self.inside(a, b) and not self.is_water(a, b, level) and not self.shore_land(a, b, level):
+                    return False
+        return True
+
+    def is_shore(self, c, r):
+        if self.grid[r][c] == '~':
+            return self.shore_water(c, r)
+        level = self.L[r][c]
+        if not SHORE or not self.shore_land(c, r, level):
+            return False
+        return all(self.shore_water(c + dx, r + dy) for dy in (-1, 0, 1) for dx in (-1, 0, 1)
+                   if self.inside(c + dx, r + dy) and self.is_water(c + dx, r + dy, level))
+
+    def resolve_shore(self, c, r, wsig):
+        level = self.L[r][c]
+        land = lambda a, b: self.inside(a, b) and not self.is_water(a, b, level)
+        mask = ''.join('1' if land(c + dx, r + dy) else '0' for dx, dy in EDGE_NEIGHBOURS)
+        base = level * STOREY
+        col = [[1.0, 1.0, 1.0]] * 3
+        T_ = B.T
+        if mask == '00000000':
+            quad = [(0, 0, -WATER_SURFACE), (T_, 0, -WATER_SURFACE), (T_, T_, -WATER_SURFACE), (0, T_, -WATER_SURFACE)]
+            return [{'m': 'sea_still', 'p': [[x, y, z + base] for x, y, z in (quad[a], quad[b], quad[d])], 'uv': [[0, 0]] * 3, 'c': col, 'w': True}
+                    for a, b, d in ((0, 1, 2), (0, 2, 3))]
+        entry = SHORE['masks'].get(mask) or SHORE['canonical'].get(canonical_mask(mask))
+        if entry is None:
+            self.missing['shore ' + mask] = self.missing.get('shore ' + mask, 0) + 1
+            return self.resolve_water(c, r, wsig)
+        corners = entry.get('%d%d' % (c % 2, r % 2)) or next(iter(entry.values()))
+        high = lambda dx, dy: land(c + dx, r) or land(c, r + dy) or land(c + dx, r + dy)
+        pts = [(0, T_, high(-1, -1)), (T_, T_, high(1, -1)), (T_, 0, high(1, 1)), (0, 0, high(-1, 1))]
+        pts = [(x, y, 0.0 if h else -WATER_SURFACE) for x, y, h in pts]
+        nw, ne, se, sw = pts
+        tris = ((nw, se, ne), (nw, sw, se)) if ne[2] != sw[2] else ((nw, sw, ne), (ne, sw, se))
+        shade = lambda z: list(SHORE_COLOUR) if z == 0.0 else [1.0, 1.0, 1.0]
+        return [{'m': 'hamabe', 'p': [[x, y, z + base] for x, y, z in tri], 'uv': [list(bilinear(corners, x, y)) for x, y, z in tri],
+                 'c': [shade(z) for x, y, z in tri], 'w': False} for tri in tris]
 
     def resolve(self, c, r):
         level, slope = self.L[r][c], self.slope[r][c]
@@ -718,6 +855,10 @@ class Hideaway:
             if self.grid[r][c] == '~':
                 return self.resolve_pond(c, r, wsig)
             wsig = None
+        if wsig and self.is_shore(c, r):
+            if self.grid[r][c] == '~':
+                return self.resolve_shore(c, r, wsig)
+            wsig = None
         if wsig:
             return self.resolve_water(c, r, wsig)
         if not slope and self.grid[r][c] in '#X' and not self.paint[r][c]:
@@ -725,8 +866,9 @@ class Hideaway:
         sig, o = self.code(c, r)
         out = []
         top_paint = self.paint[r][c] if self.grid[r][c] in '#X' else None
-        edge = self.edge_for(c, r)
+        edge = self.edge_for(c, r) or self.grass_rim(c, r)
         square = square_piece(sig) if (c, r) in self.square else None
+        sunk = False
         for t in square or self.piece(sig):
             mat, cols = t['m'], t['c']
             zs = [p[2] for p in t['p']]
@@ -738,13 +880,20 @@ class Hideaway:
                 mat = edge[1]
                 world_uv = True
             elif mat in BASE_FLOORS and max(zs) < 1.0 and edge:
-                if edge[0] in OVERLAY_EDGES:
-                    out.append({'m': self.paint_at(c, r, o), 'p': [[p[0], p[1], p[2] + o * STOREY] for p in t['p']], 'uv': uv, 'c': cols, 'w': True})
+                corners = edge[1]
+                if edge[2] and edge[0] in DECAL_EDGES:
+                    if not sunk:
+                        out.extend(self.sunk_floor(c, r, o, edge[2], cols))
+                        sunk = True
+                    corners = shrink_corners(corners)
+                elif edge[2]:
+                    out.append({'m': edge[2], 'p': [[p[0], p[1], p[2] + o * STOREY] for p in t['p']], 'uv': uv, 'c': cols, 'w': True})
                     lift = RIM_LIFT
+                    corners = shrink_corners(corners)
                 mat = edge[0]
-                uv = [bilinear(edge[1], p[0], p[1]) for p in t['p']]
+                uv = [bilinear(corners, p[0], p[1]) for p in t['p']]
             elif mat in BASE_FLOORS and max(zs) < 1.0:
-                mat = WALL_EDGES[self.walls] if slope and self.walls in WALL_EDGES and self.grid[r][c] == '#' else self.paint_at(c, r, o)
+                mat = WALL_EDGES[self.walls] if slope and self.walls in WALL_EDGES and self.grid[r][c] == '#' else self.floor_paint(c, r, o, t['p'])
                 world_uv = True
             elif flat and mat in TOP_FLOORS + BASE_FLOORS and top_paint and abs(o * STOREY + zs[0] - level * STOREY) < 0.5:
                 mat = top_paint
@@ -991,6 +1140,7 @@ class Hideaway:
         paths = self.material_paths(used)
         sizes = {n: B.read_png(p)[:2] for n, p in paths.items()}
         maps = {}
+        unwelded = {}
         for c, r, nx, ny, tris in self.groups(tiles):
             mx, my = c // 32, r // 32
             lc, lr = c % 32, r % 32
@@ -1011,12 +1161,16 @@ class Hideaway:
                 cols = [[1.0, 1.0, 1.0]] * len(t['c']) if mat in GLOWING else t['c']
                 if mat.startswith('dun_wall') and self.wall_shade != 1.0:
                     cols = [[1.0 - (1.0 - v) * self.wall_shade for v in c] for c in cols]
-                holder.faces.append((mat, pts, [(u[0] - su, u[1] - sv) for u in uvs], [tuple(c[k] * self.mult[k] for k in range(3)) for c in cols]))
+                face = (mat, pts, [(u[0] - su, u[1] - sv) for u in uvs], [tuple(c[k] * self.mult[k] for k in range(3)) for c in cols])
+                if t.get('sunk'):
+                    unwelded.setdefault(id(holder), []).append(face)
+                else:
+                    holder.faces.append(face)
         for my in range(self.h // 32):
             for mx in range(self.w // 32):
                 maps.setdefault((mx, my), Faces('%s_%d_%d' % (self.name, mx, my)))
         for holder in maps.values():
-            holder.faces = weld_faces(holder.faces, WELD_ONLY)
+            holder.faces = weld_faces(holder.faces, WELD_ONLY) + unwelded.get(id(holder), [])
         for o in self.objects:
             mesh = object_mesh(o['key'])
             if mesh is None:
